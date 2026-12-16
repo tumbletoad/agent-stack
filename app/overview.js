@@ -1,43 +1,6 @@
+import { nextStep } from './changes.js';
 import { node, button, select, countOf } from './ui.js';
 import { icon, layerIcon, logo, svg, tone } from './visual.js';
-
-function nextStep({ view, preview, go, openSkill }) {
-  function card(signal, title, detail, action, route) {
-    const open = typeof route === 'function' ? route : () => go({ page: route });
-    return node('section', 'card ov-next',
-      node('span', 'ov-signal ov-' + signal, icon(signal)),
-      node('div', '', node('h2', '', title), node('p', '', detail)),
-      button([action, icon('right')], open, signal === 'check' ? '' : 'primary'));
-  }
-
-  if (view.errors.length) return card('error', 'Check your setup', view.errors[0], 'Open editor', 'Editor');
-  if (preview?.errors.length) return card('error', 'The update needs attention', preview.errors[0], 'Review update', 'Update');
-
-  const incoming = preview?.incoming.some(item => item.commits.length);
-  const updating = incoming && preview.conflicts.length > 0;
-  const n = (updating ? preview : view).conflicts.length;
-  if (view.registered && n) {
-    return card('warning', n === 1 ? 'One file needs a decision' : n + ' files need decisions',
-      'Choose what to do with existing files before you ' + (updating ? 'update.' : 'install.'),
-      updating ? 'Review update' : 'Review files', updating ? 'Update' : 'Install');
-  }
-
-  const skill = view.skills.find(s => s.overrides.length);
-  if (skill) {
-    const { path, layer } = skill.overrides[0];
-    return card('warning', 'An original changed', 'Review your copy of ' + skill.name + ' against the original.',
-      'Review copy', () => openSkill(skill.name, path, layer));
-  }
-  if (!view.registered) return card('info', 'This checkout is for editing',
-    'Use the checkout set up on this computer to install changes or get updates.', 'Browse skills', 'Skills');
-  if (incoming) return card('update', 'An update is available',
-    'Review the incoming changes before installing them.', 'Review update', 'Update');
-  if (view.changes.length || view.adopt) return card('install', 'Ready to install',
-    view.changes.length ? 'Review ' + countOf(view.changes.length, 'change') + ' on this computer.'
-      : 'The files already match. Mark them as installed.', 'Review changes', 'Install');
-  return card('check', 'Everything is up to date', 'There are no changes to install on this computer.',
-    'Check for updates', 'Update');
-}
 
 function versions(app) {
   const { view, choose, api, refresh } = app;

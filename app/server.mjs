@@ -37,7 +37,7 @@ function dispatch(root, home, request) {
   if (!machine) throw Error('Only the registered checkout can install');
   switch (op) {
     case 'setup':
-      if (!Array.isArray(request.homes) || !request.homes.every(name => typeof name === 'string')) throw Error('Invalid homes');
+      if (!Array.isArray(request.homes)) throw Error('Invalid homes');
       return setup(root, home, { homes: request.homes, variant });
     case 'restore':
       if (!expected) throw Error('Missing backup ID');
