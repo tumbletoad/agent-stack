@@ -1,10 +1,10 @@
 const $ = selector => document.querySelector(selector);
-const main = $('main'), footer = $('footer'), message = $('#message');
+const main = $('main'), notice = $('#notice'), message = $('#message');
 const token = location.hash.slice(1);
 let variant;
 
 export const app = {
-  main, footer, view: undefined, preview: undefined, route: { page: 'Overview' }, dirty: false,
+  main, notice, view: undefined, preview: undefined, route: { page: 'Overview' }, dirty: false,
   api, warn, discard, go, choose, openSkill,
 };
 

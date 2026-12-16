@@ -1,5 +1,6 @@
 import { app } from './app.js';
-import { node, bar, button, code, note, countOf } from './ui.js';
+import { icon } from './visual.js';
+import { node, bar, button, iconButton } from './ui.js';
 import { skills } from './skills.js';
 import { overview } from './overview.js';
 import { editor, load, changed } from './editor.js';
@@ -7,28 +8,45 @@ import { settings } from './settings.js';
 import { changes, update } from './changes.js';
 
 Object.assign(app, { run, navigation, refresh });
-const { main, footer, go, warn, choose, api } = app;
+const { main, go, warn, choose, api } = app;
 const $ = selector => document.querySelector(selector);
-const tabs = ['Overview', 'Skills', 'Editor', 'Settings', 'Update', 'Install'];
+const tabs = { Overview: 'stack', Skills: 'skill', Editor: 'edit', Settings: 'settings' };
+$('header strong').prepend(icon('mark'));
+for (const [page, symbol] of Object.entries(tabs)) {
+  $('nav').append(button([icon(symbol), page], () => go({ page })));
+}
+const pending = $('#pending');
+pending.onclick = () => run(() => go({ page: pending.dataset.page }));
 let queue = Promise.resolve(), activity = 0, edited = false;
 main.addEventListener('input', () => { edited = true; });
 for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => { activity++; });
 
-function theme(dark) {
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('#theme').textContent = dark ? 'Light' : 'Dark';
-  $('#theme').onclick = () => theme(!dark);
+// A new local port is assigned on every launch. Cookies follow the host.
+function theme(name) {
+  document.documentElement.dataset.theme = name;
+  for (const el of $('#theme').children) el.setAttribute('aria-pressed', el.value === name);
 }
-theme(!matchMedia('(prefers-color-scheme: light)').matches);
+for (const name of ['Light', 'Dark']) {
+  const el = iconButton(name === 'Light' ? 'sun' : 'moon', name + ' theme', () => {
+    theme(el.value);
+    document.cookie = 'agent-stack-theme=' + el.value + '; Max-Age=31536000; SameSite=Strict; Path=/';
+  });
+  el.value = name.toLowerCase();
+  $('#theme').append(el);
+}
+theme(document.cookie.match(/(?:^|; )agent-stack-theme=(dark|light)/)?.[1] ??
+  (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
 
 // User actions run in order. A focus read can finish only while the page is idle.
 function run(action) {
   activity++;
   document.body.setAttribute('aria-busy', 'true');
   const job = queue = queue.then(() => {
+    $('#notice').textContent = '';
     edited = false;
     return action();
   }).catch(error => {
+    $('#notice').textContent = '';
     if (app.view) navigation();
     warn(error.message);
     if (!main.childElementCount) main.append(bar(button('Retry', () => refresh())));
@@ -39,17 +57,18 @@ function run(action) {
 
 function navigation() {
   const { view, preview, route } = app;
-  const pending = preview?.incoming.reduce((sum, item) => sum + item.commits.length, 0);
-  const counts = { Install: view.changes.length, Update: pending };
-  $('nav').replaceChildren(...tabs.map(name => {
-    const tab = button(name, () => go({ page: name }));
-    if (name === route.page) tab.setAttribute('aria-current', 'page');
-    if (counts[name] != null && view.registered) tab.append(node('span', 'count', counts[name]));
-    return tab;
-  }));
-  footer.replaceChildren(view.registered ? 'Registered' : 'Developer checkout',
-    code(view.layers.filter(l => l.active).map(l => l.name).join(' → ')),
-    note(view.checks.length ? countOf(view.checks.length, 'check') + ' in Stack' : ''));
+  document.title = route.page + ' · Agent Stack';
+  for (const el of $('nav').children) {
+    if (el.textContent === route.page) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  }
+  pending.hidden = !view.registered;
+  const incoming = preview?.incoming.reduce((sum, item) => sum + item.commits.length, 0) ?? 0;
+  pending.dataset.page = incoming ? 'Update' : 'Install';
+  pending.replaceChildren(icon(incoming ? 'update' : 'install'), 'Changes',
+    node('span', 'count', view.changes.length + incoming));
+  pending.title = view.changes.length + ' local changes and ' + incoming + ' incoming commits';
+  pending.classList.toggle('current', ['Install', 'Update'].includes(route.page));
 }
 
 async function refresh(next = app.route, focus) {
@@ -85,7 +104,7 @@ async function refresh(next = app.route, focus) {
   else if (next.page === 'Overview') main.replaceChildren(overview(app));
   else if (next.page === 'Skills') skills(app);
   else if (next.page === 'Settings') settings(app);
-  else if (!view.registered) main.replaceChildren(bar('Only the checkout registered with setup can update or install.'));
+  else if (!view.registered) main.replaceChildren(bar('Use the checkout set up on this computer to update or install.'));
   else if (next.page === 'Install') changes(app, view);
   else update(app);
   if (control && active !== document.activeElement) {

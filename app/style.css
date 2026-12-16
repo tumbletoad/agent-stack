@@ -17,74 +17,82 @@ body {
   height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
   font: 14px/1.45 var(--sans); overflow: hidden;
 }
-header, nav, .bar, footer, label, .actions { display: flex; align-items: center }
-header, footer, .bar { flex: none; gap: 10px; padding: 6px 14px; background: var(--card); border-bottom: 1px solid var(--line) }
-header { padding-block: 0; gap: 26px }
-header > strong { font-size: 15px; letter-spacing: -.3px; white-space: nowrap }
-nav { gap: 2px }
+header, .bar { flex: none; background: var(--card); border-bottom: 1px solid var(--line) }
+.frame, .frame strong, nav, #theme, .bar, label, .actions { display: flex; align-items: center }
+.frame { width: min(1112px, 100% - 64px); min-height: 52px; margin: auto; gap: 18px }
+.frame strong { font-size: 17px; letter-spacing: -.5px; gap: 9px; white-space: nowrap }
+.frame strong svg { width: 27px; height: 27px }
+nav { align-self: stretch; margin-right: auto; margin-left: 18px; gap: 24px }
 main { min-height: 0; flex: 1; display: flex; flex-direction: column }
-footer { border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); min-height: 27px; padding-block: 3px }
-footer code { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-footer span { margin-left: auto }
-#message { background: var(--rwh); color: var(--red); padding: 6px 14px; overflow: auto; max-height: 25%; white-space: pre-wrap }
-#theme { margin-left: auto; font-size: 12px }
-.bar { flex-wrap: wrap; gap: 6px 12px; min-height: 37px }
+#message, #notice:not(:empty) { padding: 8px 16px; overflow: auto; max-height: 25%; white-space: pre-wrap; overflow-wrap: anywhere }
+#message { background: var(--rwh); color: var(--red) }
+#notice:not(:empty) { background: var(--wash); color: var(--blue); text-align: center }
+.bar { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px }
 label, .actions { gap: 6px }
 label { min-width: 0; color: var(--sub) }
 button, select, input {
   font: inherit; color: var(--ink); background: var(--inset); border: 1px solid var(--line);
   padding: 6px 12px; border-radius: 8px; min-height: 34px; max-width: 100%;
 }
-button, select { cursor: pointer }
+button, select, summary { cursor: pointer }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 550; white-space: nowrap }
-select { padding-right: 2px; min-width: 0 }
+select { min-width: 0 }
 input[type=checkbox] { margin: 0; accent-color: var(--brand) }
-button:hover:not(:disabled), select:hover { border-color: var(--blue); background: var(--soft) }
+button:where(:hover:not(:disabled)), select:where(:hover) { border-color: var(--blue); background: var(--soft) }
 button:disabled { opacity: .56; cursor: default }
 .primary:disabled { background: var(--soft); color: var(--sub) }
 body[aria-busy] { cursor: progress }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: -1px }
 .primary { background: var(--brand); border-color: transparent; color: white }
-.primary:hover:not(:disabled) { background: var(--brand); filter: brightness(1.13) }
+.primary:hover:not(:disabled) { filter: brightness(1.13) }
 .link, nav button { background: none; border: 0; color: var(--blue); padding: 0; min-height: 0 }
-.link:hover:not(:disabled) { background: none; text-decoration: underline }
-nav button { padding: 11px 12px 9px; color: var(--sub); border-bottom: 2px solid transparent; border-radius: 0 }
-nav [aria-current] { border-color: var(--blue); color: var(--blue) }
-.count { font: 12px var(--mono); background: var(--soft); border-radius: 4px; margin-left: 6px; padding: 1px 5px }
-.muted { color: var(--sub) }
-.scroll { flex: 1; overflow: auto; background: var(--inset) }
-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; background: var(--card) }
-th, td { padding: 4px 12px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere }
-th { font-size: 12px; font-weight: 600; color: var(--sub); background: var(--soft); white-space: nowrap }
-tbody tr:hover, tr:focus-within { background: var(--inset) }
-td code { font: 12.5px var(--mono) }
-code, #message, strong { overflow-wrap: anywhere }
-code, pre, textarea { font-family: var(--mono) }
-.tag { background: var(--soft); color: var(--sub); font-size: 11.5px; border-radius: 3px; padding: 1px 5px; white-space: normal; max-width: 100% }
-.Review { color: var(--amber) }
-.Conflict { color: var(--red) }
-.settings td:nth-child(2) { width: 35% }
-.settings input { width: 100%; min-width: 170px }
-.settings td:last-child, .targets td:first-child { width: 1%; white-space: nowrap }
-.targets th:first-child { min-width: 105px }
-ul { padding: 8px 32px; overflow-wrap: anywhere }
-@media (max-width: 680px) {
-  header { gap: 0; padding: 0 6px; flex-wrap: wrap }
-  header > strong { font-size: 13px; padding: 5px }
-  nav { order: 2; justify-content: space-between; width: 100% }
-  nav button { padding: 7px 4px; font-size: 12px }
-  .count { margin-left: 3px; padding: 1px 3px }
-  #theme { padding: 0 6px; min-height: 23px }
-  .bar, footer { padding-inline: 9px; gap: 6px }
-  .bar select { max-width: 55vw }
-  .tag { padding: 1px 4px; font-size: 11px }
-  table:not(.grid) :is(td,th) { padding: 4px 6px; white-space: normal; min-width: 74px }
-  .settings td:nth-child(2) { min-width: 180px }
-  .bar .link { white-space: normal; overflow-wrap: anywhere }
-  .actions { flex-wrap: wrap }
-  footer { font-size: 11px; white-space: nowrap }
+.link:hover:not(:disabled) { text-decoration: underline }
+nav button { height: 100%; color: var(--sub); border-radius: 0; position: relative }
+nav button:is([aria-current], :hover) { color: var(--blue) }
+nav [aria-current]::after {
+  content: ''; position: absolute; inset: auto 0 -1px; height: 3px; border-radius: 3px 3px 0 0; background: currentColor;
 }
-
+#pending { background: none; color: var(--sub); font-size: 13px; padding: 5px 9px }
+#pending:is(.current, :hover) { border-color: var(--blue); color: var(--blue) }
+.count { font-size: 12px; font-weight: 650; color: var(--blue); background: var(--wash); border-radius: 6px; padding: 1px 6px }
+#theme { border: 1px solid var(--line); background: var(--inset); padding: 3px; border-radius: 9px }
+#theme button { padding: 5px 8px; min-height: 0; min-width: 0; border: none; border-radius: 6px; color: var(--quiet); background: none }
+#theme button:hover { color: var(--blue) }
+#theme [aria-pressed=true] { color: var(--blue); background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--shadow) }
+.muted { color: var(--sub) }
+.scroll { flex: 1; overflow: auto }
+h1, h2, p { margin: 0 }
+h1 { font-size: 29px; letter-spacing: -.8px; line-height: 1.3 }
+h2 { font-size: 17px; letter-spacing: -.35px }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden }
+table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; background: var(--card) }
+th, td { padding: 8px 14px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere }
+th { font-size: 13px; font-weight: 600; color: var(--sub); background: var(--inset); white-space: nowrap }
+tbody tr:hover, tr:focus-within { background: var(--inset) }
+code, strong { overflow-wrap: anywhere }
+code, pre, textarea { font-family: var(--mono) }
+code { font-size: 12.5px }
+.tag {
+  color: var(--tone, var(--sub)); background: var(--tone-wash, var(--soft));
+  font-size: 12px; border-radius: 5px; padding: 2px 7px; font-weight: 600; overflow-wrap: anywhere;
+}
+ul { padding: 8px 32px; overflow-wrap: anywhere }
+@media (max-width: 960px) {
+  .frame { width: calc(100% - 28px); gap: 10px }
+  nav { gap: 16px; margin-left: 8px }
+  nav svg { display: none }
+}
+@media (max-width: 720px) {
+  .frame { flex-wrap: wrap; gap: 0 8px; padding-top: 9px }
+  .frame strong { margin-right: auto; font-size: 15px; gap: 5px }
+  .frame strong svg { width: 23px; height: 23px }
+  nav { order: 2; justify-content: space-between; width: 100%; margin: 0; height: 42px }
+  #pending { padding-inline: 7px; gap: 5px }
+  #pending svg { display: none }
+  #theme button { padding-inline: 6px }
+  h1 { font-size: 25px }
+  .bar, .actions { gap: 6px; flex-wrap: wrap }
+}
 [hidden] { display: none !important }
 button svg { flex: none }
 .icon-button { padding: 6px; min-width: 34px }

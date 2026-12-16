@@ -1,4 +1,5 @@
-import { node, bar, note, button, select, table } from './ui.js';
+import { icon, tone } from './visual.js';
+import { node, note, button, select, table, countOf } from './ui.js';
 
 let query = '', filter = '', sort = 'Skill', direction = 1;
 
@@ -26,7 +27,7 @@ function tags(view, s) {
   const source = s.rule.value === 'on' ? s.versions.findLast(l => s.layers.includes(l)) : s.rule.value;
   return node('div', 'tags', view.layers.filter(l => l.name === source || s.layers.includes(l.name)).map(l => {
     const active = l.name === source;
-    const tag = node('span', active ? 'tag active' : 'tag', l.name);
+    const tag = node('span', 'tag tone-' + tone(view, l.name) + (active ? ' active' : ''), l.name);
     if (active) tag.title = 'In use';
     return tag;
   }));
@@ -40,6 +41,15 @@ export function skills(app) {
     if (!known.has(s.name)) rows.push(s);
     known.add(s.name);
   }
+  const conflicts = view.skills.filter(s => state(s) === 'Conflict').length;
+  const states = new Set(view.skills.map(state));
+  const common = states.size === 1 ? state(view.skills[0]) : null;
+  const summary = conflicts > view.skills.length / 2
+    ? countOf(conflicts, 'skill') + (conflicts === 1 ? ' has' : ' have') + ' files that need a decision.'
+    : common && 'All stack skills · ' + common;
+  const heading = node('div', 'heading', node('h1', '', 'Skills'),
+    summary && node('div', 'summary', icon('info'), summary,
+      view.registered && button(['Install', icon('right')], () => app.go({ page: 'Install' }), 'link')));
   const search = node('input', 'search');
   search.type = 'search';
   search.placeholder = 'Filter skills…';
@@ -50,10 +60,19 @@ export function skills(app) {
   const layers = select('Filter by layer', options, filter);
   const count = note('');
   const panel = node('div', 'scroll skills');
+  count.setAttribute('role', 'status');
   const columns = {
     Skill: s => s.name, Description: s => s.description, Layers: s => s.layers?.join(' ') ?? 'Outside',
     Mode: s => s.manual ? 'Manual' : 'Auto', 'Used by': s => s.usedBy?.length ?? 0,
     State: state, On: s => Number(!!s.enabled),
+  };
+  const order = select('Sort by', Object.keys(columns).flatMap(name => [
+    [name, name + ' ↑'], ['-' + name, name + ' ↓'],
+  ]), '');
+  order.onchange = () => {
+    direction = order.value.startsWith('-') ? -1 : 1;
+    sort = order.value.replace(/^-/, '');
+    draw();
   };
   function draw(position = 0) {
     const text = query.toLowerCase();
@@ -63,7 +82,9 @@ export function skills(app) {
     matches.sort((a, b) => direction * (String(key(a)).localeCompare(String(key(b)), undefined, { numeric: true }) ||
       a.name.localeCompare(b.name)));
     count.textContent = matches.length + ' of ' + rows.length;
-    const head = Object.keys(columns).map(name => button(name + (sort === name ? direction > 0 ? ' ↑' : ' ↓' : ''), () => {
+    order.value = (direction < 0 ? '-' : '') + sort;
+    const head = Object.keys(columns).map(name => button([name,
+      sort === name && icon(direction > 0 ? 'chevron-up' : 'chevron-down')], () => {
       direction = sort === name ? -direction : 1;
       sort = name;
       draw();
@@ -82,14 +103,20 @@ export function skills(app) {
         toggle.setAttribute('aria-label', s.name);
         toggle.setAttribute('aria-checked', s.enabled);
       }
-      return [title, description, tags(view, s), note(columns.Mode(s)), used, node('span', state(s), state(s)), toggle];
+      const status = state(s);
+      const badge = status === common ? null : node('span', summary && status === 'Conflict' ? 'state quiet' : 'state ' + status, status);
+      return [title, description, tags(view, s), note(columns.Mode(s)), used, badge, toggle];
     });
-    panel.replaceChildren(table(head, body, 'grid'));
-    if (!body.length) panel.append(bar('No matching skills'));
+    const grid = table(head, body, common ? 'uniform' : '');
+    grid.tHead.rows[0].cells[Object.keys(columns).indexOf(sort)].setAttribute('aria-sort', direction > 0 ? 'ascending' : 'descending');
+    panel.replaceChildren(grid);
+    if (!body.length) panel.append(node('p', 'empty', 'No matching skills'));
     panel.scrollTop = position;
   }
   search.oninput = () => { query = search.value; draw(); };
   layers.onchange = () => { filter = layers.value; draw(); };
-  main.replaceChildren(bar(search, layers, count), panel);
+  const tools = node('div', 'tools', node('div', 'find', icon('search'), search),
+    node('div', 'filter', icon('filter'), layers), node('div', 'order', icon('sort'), order), count);
+  main.replaceChildren(node('div', 'skills-page', heading, node('div', 'card', tools, panel)));
   draw(app.skillScroll ?? 0);
 }

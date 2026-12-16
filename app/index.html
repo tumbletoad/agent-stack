@@ -12,12 +12,15 @@
 </head>
 <body>
   <header>
-    <strong>Agent Stack</strong>
-    <nav aria-label="Workspace"></nav>
-    <button id="theme" aria-label="Change theme"></button>
+    <div class="frame">
+      <strong>Agent Stack</strong>
+      <nav aria-label="Workspace"></nav>
+      <button id="pending" hidden></button>
+      <div id="theme" role="group" aria-label="Theme"></div>
+    </div>
   </header>
   <div id="message" role="alert" hidden></div>
+  <div id="notice" role="status"></div>
   <main></main>
-  <footer role="status"></footer>
 </body>
 </html>

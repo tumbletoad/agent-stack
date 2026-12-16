@@ -1,46 +1,77 @@
-.search { width: min(32vw, 360px); background: var(--bg) }
-.description, .Off, .Outside { color: var(--sub) }
-th .link { color: inherit; font-weight: inherit }
-.name { font: 12.5px var(--mono) }
-.grid { table-layout: fixed }
-.grid th { position: sticky; top: 0; z-index: 1; height: 27px }
-.grid th, .grid td { padding: 2px 9px }
-.grid td { height: 26px; vertical-align: middle; white-space: nowrap }
-.grid th:nth-child(1) { width: 25% }
-.grid th:nth-child(3) { width: 20% }
-.grid th:nth-child(4) { width: 76px }
-.grid th:nth-child(5) { width: 69px }
-.grid th:nth-child(6) { width: 90px }
-.grid th:nth-child(7) { width: 55px }
-.grid td:nth-child(5), .grid th:nth-child(5), .grid td:last-child, .grid th:last-child { text-align: center }
-.grid td:first-child, .grid th:first-child { padding-left: 14px }
-.name, .description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.name { color: var(--ink); text-align: left }
-.name:hover { color: var(--blue) }
-.tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
-.active { background: var(--wash); color: var(--blue); font-weight: 650 }
-.Installed { color: var(--green) }
-.Changed { color: var(--amber) }
-.New { color: var(--teal) }
-.switch { width: 27px; height: 15px; min-height: 0; border-radius: 10px; padding: 2px; background: var(--quiet); border: 0; vertical-align: middle }
-.switch::before { content: ''; display: block; background: white; border-radius: 50%; width: 11px; height: 11px }
-.switch[aria-checked=true]::before { margin-left: auto }
-.switch[aria-checked=true], .switch[aria-checked=true]:hover:not(:disabled) { background: var(--brand) }
-.switch:hover:not(:disabled) { background: var(--quiet); filter: brightness(1.16) }
-.switch:focus-visible { outline-offset: 2px }
-@media (max-width: 960px) {
-  .grid th:nth-child(1) { width: 31% }
-  .grid th:nth-child(3) { width: 25% }
-  .grid :is(th,td):is(:nth-child(4),:nth-child(5)) { display: none }
+.skills-page {
+  display: flex; flex-direction: column; min-height: 0; width: min(1512px, 100% - 64px);
+  margin: 24px auto; gap: 18px;
 }
-@media (max-width: 680px) {
-  .search { width: 40%; flex: 1 }
-  .grid :is(th,td):is(:nth-child(2),:nth-child(6)) { display: none }
-  .grid th:nth-child(1) { width: 52% }
-  .grid th:nth-child(3) { width: auto }
-  .grid th:last-child { width: 43px }
-  .grid td, .grid th, .grid td:first-child, .grid th:first-child { padding: 4px 6px }
-  .grid td { height: 33px }
-  .tags { gap: 2px }
-  .name { font-size: 12px }
+.skills-page :is(.heading, .summary, .tools, .tags) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.skills-page .heading { justify-content: space-between }
+.skills-page .summary { color: var(--sub); font-size: 13px }
+.skills-page .summary > svg { color: var(--blue) }
+.skills-page .card { display: flex; flex-direction: column; min-height: 0 }
+.skills-page .tools { padding: 14px 16px; border-bottom: 1px solid var(--line); gap: 10px }
+.skills-page .tools > div { position: relative; min-width: 0 }
+.skills-page .tools svg { position: absolute; left: 10px; top: 9px; color: var(--quiet); pointer-events: none }
+.skills-page .find { width: min(400px, 45%) }
+.skills-page :is(input, select) { width: 100%; padding-left: 34px; height: 36px }
+.skills-page .tools span { font-size: 13px; margin-left: auto }
+.skills-page .order { display: none }
+.skills-page table { table-layout: fixed }
+.skills-page th { position: sticky; top: 0; z-index: 1; background: var(--inset) }
+.skills-page :is(th, td) { padding: 5px 9px; height: 39px }
+.skills-page :is(th, td):first-child { padding-left: 17px }
+.skills-page th .link { color: inherit; font-weight: inherit; min-height: 28px }
+.skills-page th[aria-sort] .link, .skills-page th .link:hover { color: var(--blue) }
+.skills-page th:nth-child(1) { width: 23% }
+.skills-page th:nth-child(3) { width: 17% }
+.skills-page th:nth-child(4) { width: 78px }
+.skills-page th:nth-child(5) { width: 83px }
+.skills-page th:nth-child(6) { width: 98px }
+.skills-page th:nth-child(7) { width: 64px }
+.skills-page :is(th, td):is(:nth-child(5), :last-child) { text-align: center }
+.skills-page .uniform :is(td, th):nth-child(6) { display: none }
+.skills-page .name, .skills-page .description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.skills-page .name { color: var(--ink); text-align: left; width: 100% }
+.skills-page .name:hover { color: var(--blue) }
+.skills-page .description { color: var(--sub) }
+.skills-page .tags { gap: 4px }
+.skills-page .tag:not(.active) { background: transparent; box-shadow: inset 0 0 0 1px var(--line) }
+.skills-page .state { display: inline-flex; gap: 6px; align-items: center; color: var(--sub); font-size: 13px }
+.skills-page .state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--dot, var(--quiet)) }
+.skills-page .quiet::before { display: none }
+.skills-page .Conflict, .skills-page .Review { --dot: var(--amber) }
+.skills-page .Installed { --dot: var(--green) }
+.skills-page .Changed { --dot: var(--purple) }
+.skills-page .New { --dot: var(--teal) }
+.skills-page .empty { color: var(--sub); padding: 24px; text-align: center }
+.skills-page .switch {
+  width: 32px; height: 18px; min-height: 0; border-radius: 12px; padding: 3px;
+  background: var(--quiet); border: 0; vertical-align: middle;
+}
+.skills-page .switch::before { content: ''; background: white; border-radius: 50%; width: 12px; height: 12px; margin-right: auto }
+.skills-page .switch[aria-checked=true]::before { margin: 0 0 0 auto }
+.skills-page .switch[aria-checked=true] { background: var(--brand) }
+.skills-page .switch:hover { filter: brightness(1.15) }
+.skills-page .switch:focus-visible { outline-offset: 3px }
+@media (max-width: 960px) {
+  .skills-page { width: calc(100% - 28px); margin-block: 18px; gap: 12px }
+  .skills-page .order { display: block }
+  .skills-page .find { flex: 1 }
+  .skills-page thead { display: none }
+  .skills-page tbody, .skills-page table { display: block }
+  .skills-page tr { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px;
+    padding: 12px 14px; border-bottom: 1px solid var(--rule) }
+  .skills-page tr td, .skills-page tr td:first-child { padding: 0; height: auto; border: 0; font-size: 12px }
+  .skills-page tr td:first-child { width: calc(100% - 46px); font-size: 14px }
+  .skills-page .name { white-space: normal; overflow-wrap: anywhere }
+  .skills-page td:nth-child(2) { width: 100%; font-size: 13px }
+  .skills-page .description { white-space: normal }
+  .skills-page td:nth-child(5)::before { content: 'Used by '; color: var(--sub) }
+  .skills-page td:last-child { position: absolute; right: 14px; top: 13px }
+  .skills-page .Outside { display: none }
+}
+@media (max-width: 620px) {
+  .skills-page .tools { padding: 10px; gap: 8px }
+  .skills-page .find { flex: 1 1 100% }
+  .skills-page .filter, .skills-page .order { flex: 1 }
+  .skills-page select { font-size: 13px; padding-right: 0 }
+  .skills-page .summary { gap: 5px }
 }

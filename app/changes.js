@@ -11,7 +11,7 @@ export function targets(plan) {
 }
 
 async function checkUpdate(app) {
-  app.footer.textContent = 'Saving local edits and fetching updates…';
+  app.notice.textContent = 'Saving local edits and fetching updates…';
   app.preview = await app.api('update');
   app.navigation();
   changes(app, app.preview);
@@ -24,21 +24,21 @@ export function update(app) {
 }
 
 export function changes(app, plan) {
-  const { view, main, footer, api, refresh, warn } = app;
+  const { view, main, notice, api, refresh, warn } = app;
   const updating = app.route.page === 'Update';
   const actions = bar(node('strong', '', updating ? 'Update' : 'Install'), note(countOf(plan.changes.length, 'target')));
   const box = node('div', 'scroll');
   const choices = new Map();
   const confirm = button(updating ? 'Update and install' : 'Install changes', async () => {
     const chosen = value => Array.from(choices).filter(([, el]) => el.value === value).map(([name]) => name);
-    footer.textContent = updating ? 'Checking and updating…' : 'Checking and installing…';
+    notice.textContent = updating ? 'Checking and updating…' : 'Checking and installing…';
     const result = await api(updating ? 'update' : 'apply', {
       expected: plan.approval, replace: chosen('replace'), append: chosen('append'),
     });
     if (result.installed) {
       app.preview = null;
       await refresh({ page: 'Install' });
-      footer.textContent = updating ? 'Updated and installed.' : 'Installed.';
+      notice.textContent = updating ? 'Updated and installed.' : 'Installed.';
     } else {
       if (updating) app.preview = result;
       changes(app, result);
@@ -59,7 +59,7 @@ export function changes(app, plan) {
     if (!window.confirm('Restore the files from before the last install?')) return;
     await api('restore', { expected: view.backupId });
     await refresh();
-    footer.textContent = 'Restored the previous install.';
+    notice.textContent = 'Restored the previous install.';
   }));
   function enable() {
     confirm.disabled = !!plan.errors.length || [...choices.values()].some(el => !el.value) ||
