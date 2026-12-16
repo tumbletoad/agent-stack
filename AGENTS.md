@@ -12,13 +12,13 @@ The public, shared part of an agent setup. Agents write and maintain it for agen
 ## Before you change anything
 
 - Run `git pull --ff-only` before you read or edit.
-- Agents read this checkout directly, so a saved edit is live at once. Draft a larger change in a separate worktree.
+- Draft a larger change in a separate worktree. Only the clone registered by `node app/stack.mjs setup` can install.
 - For a skill or an instruction file, follow `base/skills/base-agent/playbooks/authoring-a-skill.md`.
 - A rule lives in one place: the base agent for every agent, `roles/` for one role, a skill or playbook for one kind of task.
 - Keep the notices in `THIRD_PARTY_NOTICES.md` complete when you take text from another project.
 
 ## Delivery
 
-1. Run `node --test scripts/*.test.mjs`. It also checks that every path and skill name in this repository resolves.
+1. Run `node --test`. It checks the base references and exercises the commands in temporary homes and Git repositories.
 2. Commit and push directly to `main`. This repository takes no pull requests from its own agents. Line endings are LF.
-3. After you add, rename, or remove a skill, run the sync in each private stack that uses this one.
+3. In a private stack, preview upstream changes with `node app/stack.mjs update`. Add `--yes` to merge and install the preview.
