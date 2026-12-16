@@ -9,10 +9,10 @@ disable-model-invocation: true
 **You own the plan. One independent Reviewer reads it before you build.** This is separate from the review of the PR that follows.
 
 1. Write the plan to a file that stands alone: the goal, the constraints, the decisions so far, the steps, the files touched, the risks, and the open questions. Settle any question a run can answer by prototype first.
-2. Start a fresh session of the plan review model as a Reviewer, read-only, as `../base-agent/coordination.md` says. The local guide names the model. Without one, take a strong model from another vendor than the plan's author. Its brief:
+2. Start a fresh session of {{models.plan-review}} as a Reviewer, read-only, as `../base-agent/coordination.md` says. Its brief:
 
    ```
-   Read <base guide> and <local guide> before anything else. Your role is Reviewer.
+   Read <base agent> and <guides> before anything else. Your role is Reviewer.
    Review this plan only. Do not edit files.
    Plan: <path> Repo: <abs path, if any>
    Check it against the code. Find wrong assumptions, missing steps,

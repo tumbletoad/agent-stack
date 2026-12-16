@@ -5,7 +5,7 @@ description: Git identity, remotes, commits, merges and attribution. Use before 
 
 # Git workflow
 
-**You own the identity on every commit you make.** The local guide names the accounts, the email per machine, and where repositories live.
+**You own the identity on every commit you make.** The guides name the accounts, the email per machine, and where repositories live.
 
 ## Identity
 

@@ -1,6 +1,6 @@
 {
   "settings": {
-    "owner.name": "the owner",
+    "owner.name": "the person whose machine and projects these are",
     "models.lead": "the strongest model you have",
     "models.design": "the model with the best eye for design",
     "models.implementation": "a strong coding model",
