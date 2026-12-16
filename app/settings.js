@@ -1,10 +1,11 @@
-import { node, bar, note, label, code, button, select, table, countOf } from './ui.js';
-import { checks, targets } from './changes.js';
+import { node, note, label, code, button, select } from './ui.js';
+import { icon, logo, tone } from './visual.js';
 
-export function settings(app) {
-  const { view, main, api, refresh, discard } = app;
-  const entries = Object.entries(view.settings);
-  const rows = entries.map(([key, current]) => {
+function values(app, machine) {
+  const { view, api, refresh, discard } = app;
+  const card = node('fieldset', 'card values', node('div', 'heading',
+    node('h2', '', icon('settings'), 'Values'), note('Saved in ' + view.owner)));
+  for (const [key, current] of Object.entries(view.settings)) {
     const field = node('input', '');
     field.setAttribute('aria-label', key);
     if (typeof current.value === 'number') field.type = 'number';
@@ -18,59 +19,51 @@ export function settings(app) {
     const reset = button('Reset', () => discard() && change(null));
     reset.disabled = !view.resettable.includes(key);
     field.oninput = () => {
-      app.dirty = field.value !== String(current.value);
+      machine.disabled = app.dirty = field.value !== String(current.value);
       save.disabled = !app.dirty || field.type === 'number' && field.value === '';
-      for (const input of main.querySelectorAll('input')) if (input !== field) input.disabled = app.dirty;
+      for (const input of card.querySelectorAll('input')) if (input !== field) input.disabled = app.dirty;
     };
     field.onkeydown = e => { if (e.key === 'Enter') save.click(); };
-    return [code(key), field, node('span', 'tag', current.layer), note(current.about), node('div', 'actions', save, reset)];
-  });
-  main.replaceChildren(bar('Save in', code(view.owner)), node('div', 'scroll',
-    table(['Setting', 'Value', 'Layer', 'Description', ''], rows, 'settings')));
-  if (!entries.length) main.append(bar('No settings in this stack.'));
+    card.append(node('div', 'setting',
+      node('div', '', node('strong', '', key), node('span', 'tag tone-' + tone(view, current.layer), current.layer),
+        node('p', '', current.about)), field, node('div', 'actions', save, reset)));
+  }
+  if (!Object.keys(view.settings).length) card.append(note('No settings in this stack.'));
+  return card;
 }
 
-export function stack(app) {
-  const { view, main, go, choose, api, refresh } = app;
-  const rows = view.layers.map(l => [
-    code(l.name), l.on ?? '–', l.active ? l.editable ? 'Editable' : 'Read-only' : 'Inactive',
-    view.guides.includes(l.name) && button('guide.md', () => go({ page: 'Stack', layer: l.name, file: 'guide.md' }), 'link'),
-    l.uncommitted, l.unpushed ?? '–',
-  ]);
-  const box = node('div', 'scroll', bar(node('strong', '', 'Layers')),
-    table(['Layer', 'Based on', 'Access', 'Guide', 'Local files changed', 'Unpushed commits'], rows));
+export function settings(app) {
+  const { view, main, choose, api, refresh } = app;
   const options = view.layers.filter(l => view.registered ? l.name !== 'personal' :
     !view.layers.some(p => p.on === l.name)).map(l => l.name);
-  if (!view.registered) {
-    box.append(bar('Developer checkout', options.length > 1 &&
-      label('Variant', select('Variant', options, view.owner, choose)), note('Only the registered checkout can install.')));
-  }
-  const parent = select('Variant', options, view.variant);
-  const homes = view.homes.map(p => {
+  const variant = select('Variant', options, view.registered ? view.variant : view.owner, view.registered ? null : choose);
+  const machine = node('fieldset', 'card machine');
+  const fields = values(app, machine);
+  const selected = () => Array.from(machine.querySelectorAll('input:checked'), el => el.value);
+  const save = button('Save setup', async () => {
+    await api('setup', { variant: variant.value, homes: selected() });
+    app.preview = null;
+    await refresh();
+  }, 'primary');
+  save.disabled = true;
+  machine.append(node('div', 'heading', node('h2', '', icon('computer'), 'This computer'), view.registered && save),
+    node('div', 'variant', label('Variant', variant), !view.registered && note('Developer checkout. Use the checkout set up on this computer to install.')));
+  for (const p of view.homes) {
     const input = node('input', '');
     input.type = 'checkbox';
     input.checked = p.registered;
     input.disabled = !view.registered || !p.found && !p.registered;
     input.value = p.home;
-    return [label(p.home, input), p.tool, code(p.instructions), !p.found ? 'Missing' : p.registered ? 'Registered' : 'Found'];
-  });
-  const selected = () => Array.from(box.querySelectorAll('input:checked'), el => el.value);
-  const save = button('Save machine', async () => {
-    await api('setup', { variant: parent.value, homes: selected() });
-    app.preview = null;
-    await refresh();
-  }, 'primary');
-  save.disabled = true;
-  box.onchange = () => {
+    input.setAttribute('aria-label', p.home);
+    machine.append(node('label', 'provider', input, logo(p.tool), node('b', '', p.tool),
+      code('~/' + p.instructions), note(!p.found ? 'Missing' : p.registered ? 'In use' : 'Found')));
+  }
+  if (!view.homes.length) machine.append(note('No provider folders found.'));
+  const initial = selected().join();
+  machine.onchange = () => {
     if (!view.registered) return;
-    app.dirty = parent.value !== view.variant || selected().join() !== view.homes.filter(p => p.registered).map(p => p.home).join();
+    fields.disabled = app.dirty = variant.value !== view.variant || selected().join() !== initial;
     save.disabled = !app.dirty;
   };
-  if (view.registered) box.append(bar(label('Variant', parent), save));
-  box.append(bar(node('strong', '', 'Provider homes')), table(['Home', 'Provider', 'Instructions', 'State'], homes));
-  if (!homes.length) box.append(bar('No provider homes found.'));
-  if (view.registered) box.append(bar(node('strong', '', 'Install changes'), button(countOf(view.changes.length, 'target'),
-    () => go({ page: 'Install' }), 'link')), targets(view));
-  box.append(...checks(view));
-  main.replaceChildren(box);
+  main.replaceChildren(node('div', 'scroll', node('div', 'settings-page', node('h1', '', 'Settings'), fields, machine)));
 }

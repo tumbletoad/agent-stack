@@ -1,6 +1,6 @@
 import { app } from './app.js';
 import { icon } from './visual.js';
-import { node, bar, button, iconButton } from './ui.js';
+import { node, bar, button, iconButton, countOf } from './ui.js';
 import { skills } from './skills.js';
 import { overview } from './overview.js';
 import { editor, load, changed } from './editor.js';
@@ -65,9 +65,9 @@ function navigation() {
   pending.hidden = !view.registered;
   const incoming = preview?.incoming.reduce((sum, item) => sum + item.commits.length, 0) ?? 0;
   pending.dataset.page = incoming ? 'Update' : 'Install';
-  pending.replaceChildren(icon(incoming ? 'update' : 'install'), 'Changes',
-    node('span', 'count', view.changes.length + incoming));
-  pending.title = view.changes.length + ' local changes and ' + incoming + ' incoming commits';
+  const files = (incoming ? preview : view).changes.length;
+  pending.replaceChildren(icon(incoming ? 'update' : 'install'), 'Changes', node('span', 'count', files || incoming));
+  pending.title = countOf(files, 'file') + ' to change' + (incoming ? ' · ' + countOf(incoming, 'incoming commit') : '');
   pending.classList.toggle('current', ['Install', 'Update'].includes(route.page));
 }
 

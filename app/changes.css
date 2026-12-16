@@ -1,0 +1,37 @@
+.changes-page { width: min(1112px, 100% - 64px); margin: 32px auto; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) }
+.changes-page .heading, .changes-page .actions, .changes-page summary { display: flex; align-items: center; gap: 10px }
+.changes-page .heading { justify-content: space-between; margin-bottom: 4px }
+.changes-page .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 22px }
+.changes-page .symbol { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: var(--blue); background: var(--wash) }
+.changes-page .symbol svg { width: 22px; height: 22px }
+.changes-page .warning { color: var(--amber); background: var(--awh) }
+.changes-page .error { color: var(--red); background: var(--rwh) }
+.changes-page .check { color: var(--green); background: var(--gwh) }
+.changes-page .detail { color: var(--sub); margin-top: 4px; overflow-wrap: anywhere }
+.changes-page .source { margin-top: 8px }
+.changes-page .source b { margin-right: 8px; font-weight: 600 }
+.changes-page .source code, .changes-page .original { display: block }
+.changes-page .step details { grid-column: 2 / -1 }
+.changes-page summary { color: var(--blue); font-weight: 550; list-style: none }
+.changes-page summary::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg) }
+.changes-page details[open] > summary::after { transform: translateY(2px) rotate(225deg) }
+.changes-page .files summary { padding: 18px 22px; color: var(--ink) }
+.changes-page .files summary::after { margin-left: auto }
+.changes-page details p { margin: 12px 0; color: var(--sub) }
+.changes-page summary + table { margin-top: 8px }
+.changes-page .files th:first-child, .changes-page .step td:last-child { width: 1% }
+.changes-page .actions { justify-content: flex-end; gap: 16px }
+.changes-page .primary { padding: 10px 18px }
+.changes-page .actions span { font-size: 13px }
+@media (max-width: 720px) {
+  .changes-page { width: calc(100% - 28px); margin: 20px auto; gap: 14px }
+  .changes-page .step { grid-template-columns: auto 1fr; gap: 12px; padding: 16px }
+  .changes-page .symbol { width: 34px; height: 34px; align-self: start }
+  .changes-page .step button, .changes-page .step details { grid-column: 1 / -1 }
+  .changes-page .step thead { display: none }
+  .changes-page .step tr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-block: 8px; border-top: 1px solid var(--rule) }
+  .changes-page .step td { padding: 3px 0; border: 0; font-size: 13px }
+  .changes-page .step td:first-child { grid-column: 1 / -1 }
+  .changes-page .step td:last-child { width: auto }
+  .changes-page .actions { flex-wrap: wrap }
+}
