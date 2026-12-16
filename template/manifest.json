@@ -1,0 +1,17 @@
+{
+  "layers": ["../agent-stack", "."],
+  "tools": {
+    "claude": { "home": "~/.claude", "instructions": "CLAUDE.md", "skills": "skills" },
+    "codex": { "home": "~/.codex", "instructions": "AGENTS.md", "skills": "skills" },
+    "antigravity": { "home": "~/.gemini", "instructions": "AGENTS.md", "skills": "config/skills" },
+    "cursor": { "home": "~/.cursor", "instructions": "rules/agent-stack.mdc", "skills": "skills" }
+  },
+  "instructions": "global.md",
+  "machines": {
+    "my-machine": {
+      "hostname": "my-hostname",
+      "tools": ["claude", "codex"],
+      "skill_index": "~/.agents/skills"
+    }
+  }
+}

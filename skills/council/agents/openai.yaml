@@ -1,0 +1,7 @@
+interface:
+  display_name: "Council"
+  short_description: "Independent opinions on a requested decision"
+  default_prompt: "Use $council to review this change with the council members from my instructions."
+
+policy:
+  allow_implicit_invocation: false

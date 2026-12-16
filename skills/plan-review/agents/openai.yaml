@@ -1,0 +1,7 @@
+interface:
+  display_name: "Plan Review"
+  short_description: "Review a plan independently before building it"
+  default_prompt: "Use $plan-review to have an independent reviewer check this plan before we start."
+
+policy:
+  allow_implicit_invocation: false

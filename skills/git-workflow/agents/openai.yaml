@@ -1,0 +1,7 @@
+interface:
+  display_name: "Git Workflow"
+  short_description: "Git identity, accounts, remotes and commit rules"
+  default_prompt: "Use $git-workflow to check identity, remotes and attribution for commits, PRs and merges."
+
+policy:
+  allow_implicit_invocation: true
