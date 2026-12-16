@@ -5,9 +5,9 @@ import { skills } from './skills.js';
 import { overview } from './overview.js';
 import { editor, load, changed } from './editor.js';
 import { settings } from './settings.js';
-import { changes, update } from './changes.js';
+import { changes, selection, nextStep } from './changes.js';
 
-Object.assign(app, { run, navigation, refresh });
+Object.assign(app, { run, navigation, refresh, checkUpdates });
 const { main, go, warn, choose, api } = app;
 const $ = selector => document.querySelector(selector);
 const tabs = { Overview: 'stack', Skills: 'skill', Editor: 'edit', Settings: 'settings' };
@@ -16,7 +16,7 @@ for (const [page, symbol] of Object.entries(tabs)) {
   $('nav').append(button([icon(symbol), page], () => go({ page })));
 }
 const pending = $('#pending');
-pending.onclick = () => run(() => go({ page: pending.dataset.page }));
+pending.onclick = () => run(() => go({ page: 'Changes' }));
 let queue = Promise.resolve(), activity = 0, edited = false;
 main.addEventListener('input', () => { edited = true; });
 for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => { activity++; });
@@ -56,20 +56,37 @@ function run(action) {
 }
 
 function navigation() {
-  const { view, preview, route } = app;
+  const { view, route } = app;
   document.title = route.page + ' · Agent Stack';
   for (const el of $('nav').children) {
     if (el.textContent === route.page) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
   }
   pending.hidden = !view.registered;
-  const incoming = preview?.incoming.reduce((sum, item) => sum + item.commits.length, 0) ?? 0;
-  pending.dataset.page = incoming ? 'Update' : 'Install';
-  const files = (incoming ? preview : view).changes.length;
-  pending.replaceChildren(icon(incoming ? 'update' : 'install'), 'Changes',
-    files || incoming ? node('span', 'count', files || incoming) : '');
-  pending.title = countOf(files, 'file') + ' to change' + (incoming ? ' · ' + countOf(incoming, 'incoming commit') : '');
-  pending.classList.toggle('current', ['Install', 'Update'].includes(route.page));
+  const count = view.registered ? selection(app).rows.length : 0;
+  pending.replaceChildren(icon('install'), 'Changes', count ? node('span', 'count', count) : '');
+  pending.title = countOf(count, 'change') + ' to install';
+  pending.classList.toggle('current', route.page === 'Changes');
+}
+
+// Checks run outside the action queue. Only the header and the two places
+// showing the preview need repainting. Never rebuild a live editor.
+function checkUpdates() {
+  const preview = app.preview = { approval: app.view.approval, checking: true };
+  api('update').then(plan => {
+    if (plan.localApproval !== preview.approval) throw Error('Your stack changed. Check again.');
+    preview.plan = plan;
+    preview.checked = new Date();
+  }).catch(error => {
+    preview.error = error.message;
+  }).finally(async () => {
+    while (document.body.hasAttribute('aria-busy') || $('button:active')) await new Promise(requestAnimationFrame);
+    if (app.preview !== preview) return;
+    preview.checking = false;
+    navigation();
+    if (app.route.page === 'Overview') $('.ov-next')?.replaceWith(nextStep(app));
+    if (app.route.page === 'Changes') changes(app);
+  });
 }
 
 async function refresh(next = app.route, focus) {
@@ -98,6 +115,7 @@ async function refresh(next = app.route, focus) {
   const view = app.view = latest;
   app.route = next;
   app.dirty = false;
+  if (view.registered && view.approval !== app.preview?.approval) checkUpdates();
   warn(view.errors.join('\n'));
   navigation();
   app.file = file;
@@ -106,8 +124,7 @@ async function refresh(next = app.route, focus) {
   else if (next.page === 'Skills') skills(app);
   else if (next.page === 'Settings') settings(app);
   else if (!view.registered) main.replaceChildren(bar('Use the checkout set up on this computer to update or install.'));
-  else if (next.page === 'Install') changes(app, view);
-  else update(app);
+  else changes(app);
   if (control && active !== document.activeElement) {
     main.querySelector(active.tagName + '[aria-label="' + CSS.escape(control) + '"]')?.focus({ preventScroll: true });
   }
