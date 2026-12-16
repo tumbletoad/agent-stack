@@ -12,6 +12,7 @@ function state(s) {
 }
 
 export async function switchSkill(app, name, value) {
+  if (!app.discard()) return;
   const s = app.view.skills.find(row => row.name === name);
   const key = JSON.stringify([app.view.variant, name]);
   const previous = sessionStorage.getItem(key) ?? s.inherited;
@@ -20,6 +21,14 @@ export async function switchSkill(app, name, value) {
   if (value === 'off') sessionStorage.setItem(key, s.rule.value);
   else sessionStorage.removeItem(key);
   await app.refresh();
+}
+
+export function skillSwitch(app, s) {
+  const toggle = button('', () => switchSkill(app, s.name), 'switch');
+  toggle.setAttribute('role', 'switch');
+  toggle.setAttribute('aria-label', s.name);
+  toggle.setAttribute('aria-checked', s.enabled);
+  return toggle;
 }
 
 function tags(view, s) {
@@ -97,12 +106,7 @@ export function skills(app) {
       description.title = s.description;
       const used = note(s.usedBy?.length ?? '–');
       used.title = s.usedBy?.join(', ') ?? '';
-      const toggle = s.path ? null : button('', () => switchSkill(app, s.name), 'switch');
-      if (toggle) {
-        toggle.setAttribute('role', 'switch');
-        toggle.setAttribute('aria-label', s.name);
-        toggle.setAttribute('aria-checked', s.enabled);
-      }
+      const toggle = s.path ? null : skillSwitch(app, s);
       const status = state(s);
       const badge = status === common ? null : node('span', summary && status === 'Conflict' ? 'state quiet' : 'state ' + status,
         status === 'Conflict' ? 'Needs a decision' : status);
