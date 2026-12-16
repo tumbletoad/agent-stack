@@ -19,6 +19,6 @@ The public, shared part of an agent setup. Agents write and maintain it for agen
 
 ## Delivery
 
-1. Run `node --test`. It checks the base references and exercises the commands in temporary homes and Git repositories.
+1. Run `node --test app/*.test.mjs`. It checks the base references and exercises the commands in temporary homes and Git repositories.
 2. Commit and push directly to `main`. This repository takes no pull requests from its own agents. Line endings are LF.
 3. In a private stack, preview upstream changes with `node app/stack.mjs update`. Add `--yes` to merge and install the preview.

@@ -40,7 +40,7 @@ Start with a fresh clone. If it has no `personal/`, `setup` creates it and moves
 
 Skills install as folders in `~/.agents/skills`. Claude gets links. Instructions go in a marked block. Add `--replace path` to the approval command or use `--append path` to keep unmarked instructions. Use the home-relative paths in the preview. Use `--replace-all` to replace all conflicts shown. A changed preview needs fresh approval.
 
-`~/.agent-stack/` holds the registration, installed copy and backups. Checks are advisory. The JSON `errors` list identifies blockers. Run `node --test` for the base checks and temporary install and Git tests.
+`~/.agent-stack/` holds the registration, installed copy and backups. Checks are advisory. The JSON `errors` list identifies blockers. Run `node --test app/*.test.mjs` for the base checks and temporary install and Git tests.
 
 ## Credits
 
