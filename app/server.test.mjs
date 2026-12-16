@@ -79,6 +79,80 @@ test('read and save only known versions, reject stale writes and preserve raw te
   assert.equal(get('personal/guide.md'), 'changed\n');
 });
 
+test('the tree lists active layers, nested documents and outside skills in their own folders', async t => {
+  const { api, layer, put, get, at } = await page(t);
+  const path = 'notes/café/start.txt';
+  const args = { layer: 'personal', path };
+  layer('inactive', { on: 'base' });
+  for (const name of ['base', 'inactive', 'personal']) put(name + '/' + path, name + '\r\n');
+  put('personal/notes/data.json', '{}');
+  put('personal/notes/tool.js', 'script');
+  put('../.agents/skills/extra/SKILL.md', 'outside');
+  const { layers, outside } = await api('files');
+  assert.deepEqual(layers, [
+    { layer: 'base', editable: false, files: ['layer.json', path, 'skills/example/SKILL.md'] },
+    { layer: 'personal', editable: true, files: ['guide.md', 'layer.json', path, 'notes/data.json'] },
+  ]);
+  assert.deepEqual(outside, (await api('status')).outside);
+  assert.equal((await api('read', { skill: 'extra', outside: outside[0].path })).text, 'outside');
+  const { text, revision, layers: versions, reviewed } = await api('read', args);
+  assert.deepEqual(versions, ['base', 'personal']);
+  assert.equal(reviewed, null);
+  assert.equal(text, 'personal\r\n');
+  const saved = await api('save', { ...args, revision, text: 'next\n' });
+  assert.equal(saved.text, 'next\r\n');
+  assert.equal(get('personal/' + path), saved.text);
+  await assert.rejects(api('save', { ...args, revision, text: 'stale' }), /changed on disk/);
+  await assert.rejects(api('read', { ...args, layer: 'inactive' }));
+  await assert.rejects(api('save', { ...args, layer: 'base', revision, text: 'bad' }), /editable/);
+  for (const file of ['notes/tool.js', '../base/' + path, at('base/' + path), 'notes/../guide.md']) {
+    await assert.rejects(api('read', { ...args, path: file }));
+  }
+});
+
+test('the tree and direct requests skip Git metadata, links and ignored files but keep tracked exceptions', async t => {
+  const { api, put, get, at, git } = await page(t);
+  put('personal/.git/private.txt', 'Guide');
+  put('../away/private.txt', 'Guide');
+  fs.symlinkSync(at('../away'), at('personal/alias'), 'junction');
+  const { revision: outsideRevision } = await api('read', { layer: 'personal', path: 'guide.md' });
+  for (const path of ['.git/private.txt', 'alias/private.txt']) {
+    assert.ok(!(await api('files')).layers[1].files.includes(path));
+    const args = { layer: 'personal', path };
+    await assert.rejects(api('read', args), /Unknown layer file/);
+    await assert.rejects(api('save', { ...args, revision: outsideRevision, text: 'bad' }), /Unknown layer file/);
+  }
+  fs.rmSync(at('personal/.git'), { recursive: true });
+  git('init', '-q');
+  put('personal/kept.md', 'in the index');
+  git('add', 'personal/kept.md');
+  put('personal/secret.md', 'private');
+  put('personal/notes/new.md', 'untracked');
+  const args = { layer: 'personal', path: 'secret.md' };
+  const { revision } = await api('read', args);
+  put('personal/.gitignore', '/secret.md\n/kept.md\n');
+  assert.deepEqual((await api('files')).layers[1].files, ['guide.md', 'kept.md', 'layer.json', 'notes/new.md']);
+  assert.equal((await api('read', { ...args, path: 'kept.md' })).text, 'in the index');
+  await assert.rejects(api('read', args));
+  await assert.rejects(api('save', { ...args, revision, text: 'overwrite' }));
+  assert.equal(get('personal/secret.md'), 'private');
+});
+
+test('layer.json must still load before a save can replace it', async t => {
+  const { api, get } = await page(t);
+  const args = { layer: 'personal', path: 'layer.json' };
+  const { revision, text: before } = await api('read', args);
+  for (const [text, reason] of [['{', /layer.json/], ['{"unknown":1}', /Unknown field/],
+    ['{"on":"missing"}', /Missing layer/], ['{"on":"personal"}', /Circular/]]) {
+    await assert.rejects(api('save', { ...args, revision, text }), reason);
+    assert.equal(get('personal/layer.json'), before);
+  }
+  const text = '{"on":"base","from":"public","settings":{"count":5}}';
+  await api('save', { ...args, revision, text });
+  assert.equal(get('personal/layer.json'), text);
+  assert.equal((await api('status')).settings.count.value, 5);
+});
+
 test('settings reset, switches, copy and review share the command state', async t => {
   const { api, put, get, git, commit } = await page(t);
   git('init', '-q');
@@ -103,6 +177,11 @@ test('settings reset, switches, copy and review share the command state', async 
   const { overrides } = (await api('status')).skills[0];
   assert.equal((await api('read', { ...file, layer: 'base' })).text, 'new');
   assert.equal((await api('read', { ...file, reviewed: true })).text, old);
+  const path = { layer: 'personal', path: 'skills/example/SKILL.md' };
+  const copy = await api('read', path);
+  assert.equal(copy.reviewed, overrides[0].reviewed);
+  assert.deepEqual(copy.layers, ['base', 'personal']);
+  assert.equal((await api('read', { ...path, reviewed: true })).text, old);
   const review = { skill: 'example', layer: 'personal', overrides };
   put('base/skills/example/SKILL.md', 'newer');
   await assert.rejects(api('reviewed', review), /changed/);

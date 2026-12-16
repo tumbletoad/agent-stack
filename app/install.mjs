@@ -3,7 +3,7 @@ import path from 'node:path';
 import { atomic, digest, inside, json, mkdir, parts, slash, stat } from './files.mjs';
 import { metadata } from './checks.mjs';
 import { counts } from './git.mjs';
-import { edit, editable, render, resolveStack } from './layers.mjs';
+import { edit, editable, render, resolveStack, stackIndex } from './layers.mjs';
 import { machineFor, providers } from './machine.mjs';
 import { install, load, locked, signature, snapshot, state } from './transaction.mjs';
 
@@ -127,26 +127,31 @@ export function change(root, home, command, target, { variant, layer, source, ov
   });
 }
 
-function inventory(home, view, states) {
-  const roots = new Set([index, ...view.homes.map(p => p.shared ?? p.skills)]);
-  view.outside = [];
+function outside(home, homes, managed) {
+  const roots = new Set([index, ...homes.map(p => p.shared ?? p.skills)]);
+  const skills = [];
   for (const name of roots) {
     const dir = inside(home, name, true);
     if (!stat(dir)?.isDirectory()) continue;
     for (const child of fs.readdirSync(dir, { withFileTypes: true })) {
       if (child.isFile() || child.name.startsWith('.')) continue;
       const key = name + '/' + child.name;
-      if (states.has(key)) continue;
+      if (managed.has(key)) continue;
       if (child.isSymbolicLink() || child.isDirectory() && stat(path.join(dir, child.name, 'SKILL.md'))) {
         const skill = { name: child.name, path: key, link: child.isSymbolicLink(), description: '' };
         try {
           const dir = outsideFolder(home, key);
           Object.assign(skill, metadata(fs.readFileSync(path.join(dir, 'SKILL.md'))));
         } catch (error) { skill.error = error.message; }
-        view.outside.push(skill);
+        skills.push(skill);
       }
     }
   }
+  return skills;
+}
+
+function inventory(home, view, states) {
+  view.outside = outside(home, view.homes, states);
   for (const row of view.skills) {
     const common = states.get(index + '/' + row.name) ?? 'absent';
     row.state = common;
@@ -158,16 +163,9 @@ function inventory(home, view, states) {
   }
 }
 
-// status --json is view. layers[] has active, editable and Git counts. settings
-// maps keys to {value, layer, about}. skills[] has name, description, layers,
-// layer (SKILL.md), files[{path, layers, layer}], enabled, rule{value, layer}, inherited, versions[],
-// manual, usedBy, dependsOn, overrides[{path, layer, reviewed, original}],
-// state and providers[home]. homes[] lists found and registered homes. outside[],
-// changes[], conflicts[] use home-relative paths. checks[] advises and errors[] blocks.
-// A malformed stack can return only errors. A null unpushed means no tracking branch.
-export function plan(root, home, source = root, variant) {
+function destinations(root, home, source, variant, resolve) {
   const machine = machineFor(root, home);
-  const stack = resolveStack(source, machine ?? { variant }, root);
+  const stack = resolve(source, machine ?? { variant }, root);
   const { view } = stack;
   if (machine && view.owner !== 'personal') throw Error('Registered checkout is missing its personal layer');
   view.registered = !!machine;
@@ -176,8 +174,25 @@ export function plan(root, home, source = root, variant) {
   view.conflicts = [];
   const wanted = desired(stack, home, view.homes);
   const last = machine ? load(home, 'installed.json')?.targets ?? {} : {};
-  const states = new Map(), writes = [], targets = {};
   const paths = new Set([...wanted.keys(), ...Object.keys(last)]);
+  return { machine, view, wanted, last, paths };
+}
+
+export function fileInventory(root, home, variant) {
+  const { view, paths } = destinations(root, home, root, variant, stackIndex);
+  return { layers: view.layers, outside: outside(home, view.homes, paths) };
+}
+
+// status --json is view. layers[] has active, editable and Git counts. settings
+// maps keys to {value, layer, about}. skills[] has name, description, layers,
+// layer (SKILL.md), files[{path, layers, layer}], enabled, rule{value, layer}, inherited, versions[],
+// manual, usedBy, dependsOn, overrides[{path, layer, reviewed, original}],
+// state and providers[home]. homes[] lists found and registered homes. outside[],
+// changes[], conflicts[] use home-relative paths. checks[] advises and errors[] blocks.
+// A malformed stack can return only errors. A null unpushed means no tracking branch.
+export function plan(root, home, source = root, variant) {
+  const { machine, view, wanted, last, paths } = destinations(root, home, source, variant, resolveStack);
+  const states = new Map(), writes = [], targets = {};
   const folded = new Set();
   for (const name of paths) {
     const key = name.normalize().toLowerCase();

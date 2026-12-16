@@ -7,7 +7,7 @@ import { layers, tops } from './layers.mjs';
 import { machineFor, setup } from './machine.mjs';
 import { restore } from './transaction.mjs';
 import { update } from './update.mjs';
-import { configure, readFile, saveFile } from './workspace.mjs';
+import { configure, files, readFile, saveFile } from './workspace.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
@@ -26,6 +26,7 @@ function dispatch(root, home, request) {
   }
   switch (op) {
     case 'status': return status(root, home, request);
+    case 'files': return files(root, home, request);
     case 'read': return readFile(root, home, request);
     case 'save': return saveFile(root, home, request);
     case 'switch': case 'setting': return configure(root, home, request);

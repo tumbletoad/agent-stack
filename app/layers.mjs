@@ -10,9 +10,9 @@ const types = {
   about: text, skills: text, reviewed: v => /^[a-f0-9]{40}$/.test(v),
 };
 
-function config(file) {
+function config(file, proposed) {
   try {
-    const data = JSON.parse(read(file));
+    const data = JSON.parse(proposed ?? read(file));
     if (!record(data)) throw Error('Expected an object');
     for (const [key, value] of Object.entries(data)) {
       if (!Object.hasOwn(types, key)) throw Error('Unknown field ' + key);
@@ -27,14 +27,14 @@ function config(file) {
   }
 }
 
-export function layers(root) {
+export function layers(root, proposed) {
   const all = new Map();
   for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
     if (!dir.isDirectory() || dir.name === '.git') continue;
     const file = inside(root, dir.name + '/layer.json');
     if (!stat(file)) continue;
     if (['on', 'off'].includes(dir.name)) throw Error('Reserved layer name: ' + dir.name);
-    all.set(dir.name, config(file));
+    all.set(dir.name, config(file, dir.name === proposed?.layer ? proposed.text : undefined));
   }
   if (!all.size) throw Error('No layer.json found in ' + root);
   for (const name of all.keys()) chain(all, name);
@@ -80,9 +80,8 @@ function collect(dir, layer, files, spellings, prefix = '') {
     if (item.isDirectory()) collect(file, layer, files, spellings, key + '/');
     else {
       if (!item.isFile() || !prefix) throw Error('Expected a regular file inside a skill: ' + file);
-      const bytes = fs.readFileSync(file);
       if (!files.has(key)) files.set(key, []);
-      files.get(key).push({ layer, bytes, mode: stat(file).mode & 0o777, hash: blob(bytes) });
+      files.get(key).push({ layer, file });
     }
   }
 }
@@ -91,8 +90,9 @@ export function render(body, values) {
   return body.replace(/\{\{([\w.-]+)\}\}/g, (match, key) => Object.hasOwn(values, key) ? values[key] : match);
 }
 
-export function resolveStack(root, machine = {}, checkout = root) {
-  const all = layers(root);
+// The editor needs the active layers and skill switches without loading every skill.
+export function stackIndex(root, machine = {}, checkout = root, proposed) {
+  const all = layers(root, proposed);
   // A personal clone keeps the same default parent on disk across machines.
   if (machine.variant && all.has('personal')) all.get('personal').on = machine.variant;
   const names = chain(all, all.has('personal') ? 'personal' : machine.variant ?? top(all));
@@ -140,19 +140,32 @@ export function resolveStack(root, machine = {}, checkout = root) {
     }
   }
   const content = new Map(), rows = new Map();
+  for (const key of files.keys()) {
+    const name = key.slice(0, key.indexOf('/'));
+    if (rows.has(name)) continue;
+    const rule = switches.get(name) ?? { value: 'on', layer: null };
+    const below = Object.hasOwn(machine.skills ?? {}, name) ? names : names.slice(0, -1);
+    const source = below.findLast(l => Object.hasOwn(all.get(l).skills ?? {}, name));
+    const available = choices(name);
+    const lower = source && all.get(source).skills[name];
+    const inherited = lower === 'off' || available.includes(lower) ? lower : 'on';
+    rows.set(name, { name, rule, inherited, versions: available, enabled: rule.value !== 'off', layers: [], files: [],
+      overrides: [], dependsOn: [], usedBy: [], providers: {} });
+    content.set(name, new Map());
+  }
+  view.skills = [...rows.values()];
+  return { root, checkout, view, all, guides, entry, files, content, values, names, boundary, rows };
+}
+
+export function resolveStack(root, machine = {}, checkout = root, proposed) {
+  const { names, boundary, rows, ...stack } = stackIndex(root, machine, checkout, proposed);
+  const { files, all, content, values } = stack;
   for (const [key, versions] of files) {
     const [name, ...tail] = key.split('/');
     const file = tail.join('/');
-    if (!rows.has(name)) {
-      const rule = switches.get(name) ?? { value: 'on', layer: null };
-      const below = Object.hasOwn(machine.skills ?? {}, name) ? names : names.slice(0, -1);
-      const source = below.findLast(l => Object.hasOwn(all.get(l).skills ?? {}, name));
-      const available = choices(name);
-      const lower = source && all.get(source).skills[name];
-      const inherited = lower === 'off' || available.includes(lower) ? lower : 'on';
-      rows.set(name, { name, rule, inherited, versions: available, enabled: rule.value !== 'off', layers: [], files: [],
-        overrides: [], dependsOn: [], usedBy: [], providers: {} });
-      content.set(name, new Map());
+    for (const [i, version] of versions.entries()) {
+      const bytes = fs.readFileSync(version.file);
+      versions[i] = { layer: version.layer, bytes, mode: stat(version.file).mode & 0o777, hash: blob(bytes) };
     }
     const row = rows.get(name);
     const { value } = row.rule;
@@ -177,8 +190,6 @@ export function resolveStack(root, machine = {}, checkout = root) {
     content.get(name).set(file, { bytes, mode: chosen.mode });
     if (file === 'SKILL.md') row.layer = chosen.layer;
   }
-  view.skills = [...rows.values()];
-  const stack = { root, checkout, view, all, guides, entry, files, content, values };
   check(stack, rows);
   return stack;
 }
