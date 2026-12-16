@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { corresponding, diff } from './diff.js';
+import { corresponding, diff, scrollPosition } from './diff.js';
 
 test('line counts ignore platform endings but include empty lines and a final newline', () => {
   assert.deepEqual(diff('one\r\ntwo\r', 'one\ntwo\n'), { added: 0, removed: 0, chunks: [] });
@@ -38,4 +38,21 @@ test('repeated lines and distant edits keep a matching middle', () => {
   assert.equal(result.added, 3);
   assert.equal(result.removed, 2);
   assert.equal(corresponding(result.chunks, 1000), 999);
+});
+
+test('scrolling preserves the position within wrapped lines across insertions and reflow', () => {
+  function rows(...heights) {
+    let top = 10;
+    return heights.map(offsetHeight => {
+      const offsetTop = top;
+      top += offsetHeight;
+      return { offsetTop, offsetHeight };
+    });
+  }
+  const { chunks } = diff('a\nadded\nb\nc', 'a\nb\nc');
+  const left = rows(40, 80, 120, 20), right = rows(40, 60, 20);
+  assert.equal(scrollPosition(chunks, left, right, 100), 50);
+  assert.equal(scrollPosition(chunks, left, right, 190), 80);
+  assert.equal(scrollPosition(chunks, right, left, 80, true), 190);
+  assert.equal(scrollPosition(chunks, rows(20, 40, 60, 20), right, 100), 80);
 });

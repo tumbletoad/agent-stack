@@ -1,5 +1,5 @@
 import { node, note, button, iconButton } from './ui.js';
-import { icon, tone } from './visual.js';
+import { icon, layerIcon, tone } from './visual.js';
 
 const expanded = new Set(), phone = matchMedia('(max-width: 780px)');
 let hidden = false, filter = '', last;
@@ -26,6 +26,11 @@ export function tree({ file, view, go }, page) {
       if (changed.has(parent.key)) parent.mark = 'Original changed';
       else if (higher.has(path)) parent.mark = 'Overridden by ' + higher.get(path);
       if (!higher.has(path)) higher.set(path, group.layer);
+    }
+    const skills = root.children.get('skills')?.children;
+    for (const [name, folder] of skills ?? []) {
+      const file = folder.children.get('SKILL.md');
+      if (file?.route && folder.children.size === 1) skills.set(name, { ...file, name });
     }
   }
   if (outside.length) {
@@ -62,9 +67,11 @@ export function tree({ file, view, go }, page) {
       const matches = !query || key.toLowerCase().includes(query);
       if (!matches && (!folder || ![...children.values()].some(match))) return;
       const kind = folder ? (open ? 'folder-open' : 'folder') :
+        route.path?.endsWith('/SKILL.md') && name !== 'SKILL.md' ? 'skill' :
         name.endsWith('.json') ? 'json' : name.endsWith('.md') ? 'markdown' : 'text';
       const row = button([folder && icon(open ? 'chevron-down' : 'chevron-right'),
-        icon(depth ? kind : 'stack'), node('span', '', name), locked && icon('lock'),
+        depth ? icon(kind) : key === '/outside' ? icon('stack') : layerIcon(view, key),
+        node('span', '', name), locked && icon('lock'),
         mark && icon(mark === 'Original changed' ? 'warning' : 'stack')], () => {
         if (route) return go({ page: 'Editor', ...route });
         if (query) open ? collapsed.add(key) : collapsed.delete(key);

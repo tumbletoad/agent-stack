@@ -60,3 +60,18 @@ export function corresponding(chunks, line, reverse = false) {
   }
   return line + offset;
 }
+
+// Find the wrapped line at the viewport center without measuring the whole file.
+export function scrollPosition(chunks, from, to, y, reverse = false) {
+  let low = 0, high = from.length;
+  while (low + 1 < high) {
+    const i = (low + high) >> 1;
+    if (from[i].offsetTop <= y) low = i;
+    else high = i;
+  }
+  const line = low + (y - from[low].offsetTop) / from[low].offsetHeight;
+  const target = corresponding(chunks, line, reverse);
+  const i = Math.floor(target);
+  if (i >= to.length) return to.at(-1).offsetTop + to.at(-1).offsetHeight;
+  return to[i].offsetTop + (target - i) * to[i].offsetHeight;
+}

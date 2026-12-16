@@ -1,5 +1,5 @@
 import { node, button, select, countOf } from './ui.js';
-import { icon, logo, svg, tone } from './visual.js';
+import { icon, layerIcon, logo, svg, tone } from './visual.js';
 
 function nextStep({ view, preview, go, openSkill }) {
   function card(signal, title, detail, action, route) {
@@ -61,10 +61,10 @@ const paints = { blue: '#647eff', teal: '#36c4c6', purple: '#a283ef', pink: '#dc
 
 function diagram(view, layers, buttons) {
   const face = 'M12 34 77 2q8-4 16 0l65 32q10 5 0 10L93 76q-8 4-16 0L12 44q-10-5 0-10Z';
-  const plates = layers.map(({ name, on, editable }, i) => {
+  const plates = layers.map(({ name }, i) => {
     const color = paints[tone(view, name)];
     const id = 'ov-plate-' + i;
-    const mark = icon(!on ? 'stack' : name === 'personal' ? 'person' : editable || i === layers.length - 2 ? 'building' : 'lock');
+    const mark = layerIcon(view, name);
     mark.setAttribute('x', 71);
     mark.setAttribute('y', 30);
     mark.setAttribute('width', 28);

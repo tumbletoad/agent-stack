@@ -90,6 +90,14 @@ export function logo(tool) {
   }
 }
 
+export function layerIcon(view, name) {
+  const active = view.layers.filter(l => l.active);
+  const layer = active.find(l => l.name === name);
+  if (!layer.on) return icon('stack');
+  if (name === 'personal') return icon('person');
+  return icon(layer.editable || layer === active[1] ? 'building' : 'lock');
+}
+
 export function tone(view, layer) {
   const active = view.layers.filter(l => l.active);
   const index = active.findIndex(l => l.name === layer);

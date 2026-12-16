@@ -1,7 +1,7 @@
 import { node, note, code, button, select, iconButton, menu } from './ui.js';
 import { icon, tone } from './visual.js';
 import { switchSkill } from './skills.js';
-import { diff, corresponding } from './diff.js';
+import { diff, scrollPosition } from './diff.js';
 import { tree } from './tree.js';
 
 let last;
@@ -93,41 +93,63 @@ function pane(text, readonly, label) {
   const input = node('textarea', '');
   input.setAttribute('aria-label', label);
   input.spellcheck = false;
-  input.wrap = 'off';
   input.readOnly = readonly;
   input.value = text;
-  const title = node('div', 'pane-title'), bands = node('div', 'bands'), numbers = node('pre', 'numbers');
-  const backdrop = node('div', 'backdrop', bands, numbers);
+  const title = node('div', 'pane-title'), backdrop = node('div', 'backdrop');
   backdrop.setAttribute('aria-hidden', true);
   const el = node('section', 'pane', title, node('div', 'sheet', backdrop, input));
-  let count;
-  function paint(chunks, reverse) {
-    const n = input.value.split('\n').length;
-    if (n !== count) numbers.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
-    count = n;
-    bands.replaceChildren(...chunks.map(chunk => {
-      const band = node('div', reverse ? 'removed' : 'added');
-      band.style.top = (reverse ? chunk.right : chunk.left) + 'lh';
-      band.style.height = (reverse ? chunk.removed : chunk.added) + 'lh';
-      return band;
-    }));
-    scroll();
+  // Mirror the browser's soft wraps. Leave unchanged blocks laid out while typing.
+  const rows = [];
+  function mirror() {
+    if (readonly && rows.length) return;
+    const lines = input.value.split('\n');
+    let start = 0;
+    while (start < rows.length && rows[start].textContent === lines[start]) start++;
+    if (rows.length > lines.length) {
+      for (const row of rows.splice(start, rows.length - lines.length)) row.remove();
+    }
+    const before = rows[start] ?? null;
+    for (let i = start; rows.length < lines.length; i++) {
+      const row = node('div', '');
+      rows.splice(i, 0, row);
+      backdrop.insertBefore(row, before);
+    }
+    for (let i = start; i < lines.length; i++) {
+      if (rows[i].textContent !== lines[i]) rows[i].textContent = lines[i];
+    }
   }
-  function scroll() { backdrop.style.transform = 'translateY(' + -input.scrollTop + 'px)'; }
-  return { el, title, input, paint, scroll };
+  function paint(chunks, reverse) {
+    mirror();
+    const colors = Array(rows.length).fill('');
+    for (const { left, right, added, removed } of chunks) {
+      const start = reverse ? right : left, count = reverse ? removed : added;
+      if (count) colors.fill(reverse ? 'removed' : 'added', start, start + count);
+      else if (start < rows.length) colors[start] = 'gap';
+      else colors[start - 1] = 'gap-end';
+    }
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].className !== colors[i]) rows[i].className = colors[i];
+    }
+  }
+  function scroll() { backdrop.scrollTop = input.scrollTop; }
+  return { el, title, input, paint, scroll, rows };
 }
 
 function sync(a, b, chunks, reverse) {
   let expected;
-  a.input.onscroll = () => {
+  a.align = () => {
     a.scroll();
-    if (a.input.scrollTop === expected) return;
     if (b) {
-      const height = parseFloat(getComputedStyle(a.input).lineHeight);
-      const middle = a.input.clientHeight / 2;
-      const line = (a.input.scrollTop + middle) / height;
-      b.move(corresponding(chunks, line, reverse) * height - middle);
+      const { scrollTop, scrollHeight, clientHeight } = a.input;
+      if (!scrollTop) return b.move(0);
+      if (scrollTop + clientHeight >= scrollHeight) return b.move(b.input.scrollHeight);
+      const y = scrollPosition(chunks, a.rows, b.rows, scrollTop + clientHeight / 2, reverse);
+      b.move(y - b.input.clientHeight / 2);
     }
+  };
+  a.input.onscroll = () => {
+    if (a.input.scrollTop !== expected) a.align();
+    expected = undefined;
   };
   a.move = top => {
     a.input.scrollTop = top;
@@ -164,10 +186,10 @@ export function editor(app) {
   info.title = detail.path;
   controls.append(info);
   if (row) {
-    const use = select('Use version', [['on', 'Use highest layer'], ...row.versions.map(v => [v, 'Use ' + v]), ['off', 'Off']],
+    const use = select('Version to install', [['on', 'Highest layer'], ...row.versions, ['off', 'Off']],
       row.rule.value, value => app.discard() && switchSkill(app, name, value));
-    use.title = 'Use this version of ' + name;
-    controls.append(use);
+    use.title = 'Version of ' + name + ' to install';
+    controls.append(node('label', 'install-version', 'Install', use));
   }
   const tabs = node('div', 'versions');
   for (const version of detail.layers.toReversed()) {
@@ -204,7 +226,7 @@ export function editor(app) {
   const left = pane(changes ? versions.get(source).text : detail.text, !editable || changes, 'File text');
   const input = left.input;
   const area = node('div', 'panes', left.el);
-  const picker = menu('Compare with', [{ value: '', content: [icon('compare'), active ? 'Stop comparing' : 'Compare'] },
+  const picker = menu('Compare with', [{ value: '', content: [icon('compare'), 'Compare'] },
     ...options.map(o => ({ value: o.value, content: [icon('compare'), node('span', '', o.title), ' ', o.count] }))],
     active?.value ?? '', value => {
       const next = options.find(o => o.value === value);
@@ -214,9 +236,6 @@ export function editor(app) {
       }
       active = next;
       route.compare = value;
-      picker.options[0].lastChild.textContent = active ? 'Stop comparing' : 'Compare';
-      picker.selectedIndex = -1;
-      picker.value = value;
       compare();
     });
   if (options.length) controls.append(picker);
@@ -243,20 +262,23 @@ export function editor(app) {
     const result = conflict && !conflict.binary ? diff(input.value, conflict.text) : active?.result;
     const chunks = result?.chunks ?? [];
     left.paint(chunks, false);
-    sync(left, right, chunks, false);
     if (right) {
       right.paint(chunks, true);
-      sync(right, left, chunks, true);
       left.title.replaceChildren(icon(input.readOnly ? 'lock' : 'edit'),
         conflict ? 'Your draft' : changes ? 'Current original · ' + source : layer,
         node('span', 'plus', '+' + result.added));
       right.title.replaceChildren(icon('lock'), conflict ? 'On disk' :
         active.right === '/reviewed' ? 'Last reviewed original' : active.right,
         node('span', 'minus', '−' + result.removed));
-      left.input.onscroll();
     } else left.title.replaceChildren();
+    sync(left, right, chunks, false);
+    if (right) sync(right, left, chunks, true);
+    left.align();
   }
   function compare() {
+    picker.options[0].hidden = !active;
+    picker.options[0].lastChild.textContent = active ? 'Stop comparing' : 'Compare';
+    picker.value = active?.value ?? '';
     right?.el.remove();
     right = null;
     if (active || conflict) {
@@ -327,4 +349,9 @@ export function editor(app) {
   };
   dirty();
   compare();
+  const resize = new ResizeObserver(() => {
+    if (!input.isConnected) return resize.disconnect();
+    left.align();
+  });
+  resize.observe(input);
 }
