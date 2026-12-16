@@ -165,7 +165,7 @@ test('a base clone becomes personal and registration stays local to the checkout
   assert.equal(git('remote'), '');
   assert.equal(JSON.parse(get('personal/layer.json')).from, upstream);
   assert.equal(status().homes.find(h => h.home === '.claude').registered, false);
-  assert.ok(status().layers.find(l => l.name === 'base').editable === false);
+  assert.equal(status().layers.find(l => l.name === 'base').editable, false);
   run(home, process.execPath, [path.join(upstream, 'app/stack.mjs'), 'apply', '--yes'], 1);
   assert.ok(!has('../.agents'));
   put('personal/layer.json', '{');
@@ -192,4 +192,16 @@ test('an update can combine the personal remote and the stack below it', t => {
   cli(0, 'update', '--yes');
   assert.equal(get('../.agents/skills/greeting/SKILL.md'), 'underlying update');
   assert.equal(get('personal/guide.md'), 'facts from home');
+});
+
+test('setup leaves a shared remote and an address with embedded credentials alone', t => {
+  const { cli, git, has, at, run, home } = repository(t);
+  git('remote', 'add', 'origin', 'https://example:placeholder@example.invalid/stack');
+  cli(1, 'setup');
+  assert.ok(!has('personal'));
+  git('remote', 'set-url', 'origin', 'https://example.invalid/stack');
+  git('worktree', 'add', '--detach', at('../other'), 'HEAD');
+  run(home, process.execPath, [at('../other/app/stack.mjs'), 'setup'], 1);
+  assert.equal(git('remote'), 'origin');
+  assert.ok(!has('../other/personal'));
 });

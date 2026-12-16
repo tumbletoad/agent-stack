@@ -36,7 +36,8 @@ export function providers(home, registered = []) {
     const tool = name.slice(1).split('-')[0].toLowerCase();
     const [defaultFile, skills] = tools[tool];
     const instructions = tool === 'cursor' ? cursorRule(home, name, defaultFile) : defaultFile;
-    return { home: name, tool, found: found.includes(name), registered: registered.includes(name),
+    return { home: name, tool: tool === 'gemini' ? 'antigravity' : tool,
+      found: found.includes(name), registered: registered.includes(name),
       instructions: name + '/' + instructions, skills: name + '/' + skills };
   });
 }
@@ -65,7 +66,11 @@ export function setup(root, home, { variant, homes } = {}) {
       if (remotes.length > 1) throw Error('Use a fresh clone with one upstream remote');
       const [origin] = remotes;
       const data = { on: variant };
-      if (origin) data.from = git(root, 'remote', 'get-url', origin);
+      if (origin) {
+        if (!stat(root + '/.git').isDirectory()) throw Error('Use a standalone clone. Worktrees share their remotes.');
+        data.from = git(root, 'config', '--get', 'remote.' + origin + '.url');
+        if (/^https?:\/\/[^/]*@/i.test(data.from)) throw Error('Remove credentials from the remote URL before setup');
+      }
       const template = read(inside(root, 'app/template/guide.md'));
       mkdir(dir);
       // Remove the clone's push destination before writing any private facts.

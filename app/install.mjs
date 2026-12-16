@@ -19,6 +19,7 @@ function instruction(current, previous, body, name) {
     (!marked || begin !== text.lastIndexOf(start) || finish !== text.lastIndexOf(end))) {
     throw Error('Repair the markers in ' + name);
   }
+  if (body?.includes(start) || body?.includes(end)) throw Error('Reserved instruction marker in entry.md');
   const block = body && [start, lf(body).trimEnd(), end].join('\n');
   const existing = marked ? lf(text.slice(begin, finish + end.length)) : null;
   const fresh = text.includes('\r\n') ? block?.replaceAll('\n', '\r\n') : block;
@@ -116,6 +117,7 @@ function inventory(home, view, states) {
 // manual, usedBy, dependsOn, overrides[{path, layer, reviewed, original}],
 // state and providers[home]. homes[] lists found and registered homes. outside[],
 // changes[], conflicts[] use home-relative paths. checks[] holds blocking errors.
+// A malformed stack can return only checks. A null unpushed means no tracking branch.
 export function plan(root, home, source = root) {
   const machine = machineFor(root, home);
   const stack = resolveStack(source, machine, root);
