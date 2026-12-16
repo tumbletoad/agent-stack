@@ -115,3 +115,12 @@ button svg { flex: none }
   .menu option:checked { color: var(--blue); background: var(--wash) }
   .menu option:is(:hover, :focus) { background: var(--soft) }
 }
+.switch {
+  width: 32px; height: 18px; min-height: 0; border-radius: 12px; padding: 3px;
+  background: var(--quiet); border: 0; vertical-align: middle;
+}
+.switch::before { content: ''; background: white; border-radius: 50%; width: 12px; height: 12px; margin-right: auto }
+.switch[aria-checked=true]::before { margin: 0 0 0 auto }
+.switch[aria-checked=true] { background: var(--brand) }
+.switch:hover { filter: brightness(1.15) }
+.switch:focus-visible { outline-offset: 3px }
