@@ -1,0 +1,188 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { atomic, blob, inside, json, mkdir, parts, read, slash, stat } from './files.mjs';
+import { check } from './checks.mjs';
+
+const record = value => value && typeof value === 'object' && !Array.isArray(value);
+const text = value => typeof value === 'string' && value.trim();
+const types = {
+  on: text, from: text, settings: v => typeof v === 'string' || Number.isFinite(v),
+  about: text, skills: text, reviewed: v => /^[a-f0-9]{40}$/.test(v),
+};
+
+function config(file) {
+  try {
+    const data = JSON.parse(read(file));
+    if (!record(data)) throw Error('Expected an object');
+    for (const [key, value] of Object.entries(data)) {
+      if (!Object.hasOwn(types, key)) throw Error('Unknown field ' + key);
+      if (['on', 'from'].includes(key) ? !text(value) :
+        !record(value) || Object.entries(value).some(([k, v]) => !k || !types[key](v))) {
+        throw Error('Invalid ' + key);
+      }
+    }
+    return data;
+  } catch (error) {
+    throw Error(file + ': ' + error.message);
+  }
+}
+
+export function layers(root) {
+  const all = new Map();
+  for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!dir.isDirectory() || dir.name === '.git') continue;
+    const file = inside(root, dir.name + '/layer.json');
+    if (!stat(file)) continue;
+    if (['on', 'off'].includes(dir.name)) throw Error('Reserved layer name: ' + dir.name);
+    all.set(dir.name, config(file));
+  }
+  if (!all.size) throw Error('No layer.json found in ' + root);
+  for (const name of all.keys()) chain(all, name);
+  return all;
+}
+
+export function top(all) {
+  const parents = new Set([...all.values()].map(layer => layer.on));
+  const options = [...all.keys()].filter(name => !parents.has(name));
+  if (options.length !== 1) throw Error('Choose --variant from ' + options.join(', '));
+  return options[0];
+}
+
+function chain(all, name) {
+  const names = [];
+  while (name) {
+    if (!all.has(name)) throw Error('Missing layer: ' + name);
+    if (names.includes(name)) throw Error('Circular on: ' + [...names, name].join(' -> '));
+    names.push(name);
+    name = all.get(name).on;
+  }
+  return names.reverse();
+}
+
+// Keep the raw versions together. A switch only changes which version wins.
+function collect(dir, layer, files, spellings, prefix = '') {
+  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+    const key = prefix + item.name;
+    parts(key);
+    const folded = key.normalize().toLowerCase();
+    const kind = key + (item.isDirectory() ? '/' : '');
+    if (spellings.has(folded) && spellings.get(folded) !== kind) throw Error('Conflicting paths: ' + key);
+    spellings.set(folded, kind);
+    const file = path.join(dir, item.name);
+    if (item.isDirectory()) collect(file, layer, files, spellings, key + '/');
+    else {
+      if (!item.isFile() || !prefix) throw Error('Expected a regular file inside a skill: ' + file);
+      const bytes = fs.readFileSync(file);
+      if (!files.has(key)) files.set(key, []);
+      files.get(key).push({ layer, bytes, mode: stat(file).mode & 0o777, hash: blob(bytes) });
+    }
+  }
+}
+
+export function render(body, values) {
+  return body.replace(/\{\{([\w.-]+)\}\}/g, (match, key) => Object.hasOwn(values, key) ? values[key] : match);
+}
+
+export function resolveStack(root, machine = {}, checkout = root) {
+  const all = layers(root);
+  // A personal clone keeps the same default parent on disk across machines.
+  if (machine.variant && all.has('personal')) all.get('personal').on = machine.variant;
+  const names = chain(all, all.has('personal') ? 'personal' : machine.variant ?? top(all));
+  const boundary = Math.max(0, names.findLastIndex(name => all.get(name).from));
+  const owner = names.at(-1);
+  const view = {
+    layers: [...all].map(([name, { on, from }]) => ({
+      name, on, from, active: names.includes(name), editable: names.indexOf(name) >= boundary,
+    })),
+    settings: {}, skills: [], checks: [], variant: all.get('personal')?.on ?? owner, owner,
+  };
+  const settings = new Map(), switches = new Map(), files = new Map(), spellings = new Map();
+  const guides = [];
+  let entry;
+  for (const name of names) {
+    const data = all.get(name);
+    for (const [key, value] of Object.entries(data.settings ?? {})) {
+      const about = data.about?.[key] ?? settings.get(key)?.about;
+      if (!about) view.checks.push(name + ': missing about for ' + key);
+      settings.set(key, { value, layer: name, about });
+    }
+    for (const [key, value] of Object.entries(data.skills ?? {})) switches.set(key, { value, layer: name });
+    const dir = path.join(root, name);
+    if (stat(inside(dir, 'guide.md'))) guides.push(name);
+    if (stat(inside(dir, 'entry.md'))) entry = { layer: name, body: read(path.join(dir, 'entry.md')) };
+    const skills = inside(dir, 'skills');
+    if (stat(skills)) collect(skills, name, files, spellings);
+  }
+  for (const [key, value] of Object.entries(machine.skills ?? {})) switches.set(key, { value, layer: 'machine' });
+  view.settings = Object.fromEntries(settings);
+  const values = Object.fromEntries([...settings].map(([key, setting]) => [key, setting.value]));
+  values.stack = slash(checkout);
+  const content = new Map(), rows = new Map();
+  for (const [key, versions] of files) {
+    const [name, ...tail] = key.split('/');
+    const file = tail.join('/');
+    if (!rows.has(name)) {
+      const rule = switches.get(name) ?? { value: 'on', layer: null };
+      rows.set(name, { name, rule, enabled: rule.value !== 'off', layers: [], files: [],
+        overrides: [], dependsOn: [], usedBy: [], providers: {} });
+      content.set(name, new Map());
+    }
+    const row = rows.get(name);
+    const { value } = row.rule;
+    const limit = ['on', 'off'].includes(value) ? names.length : names.indexOf(value);
+    const chosen = versions.findLast(v => names.indexOf(v.layer) <= limit);
+    const sources = versions.map(v => v.layer);
+    row.files.push({ path: file, layers: sources, layer: chosen?.layer ?? null });
+    for (const [i, version] of versions.entries()) {
+      if (!row.layers.includes(version.layer)) row.layers.push(version.layer);
+      if (names.indexOf(version.layer) < boundary) continue;
+      const reviewed = all.get(version.layer).reviewed?.[key];
+      const original = versions[i - 1]?.hash;
+      if (reviewed !== original) row.overrides.push({ path: file, layer: version.layer,
+        reviewed: reviewed ?? null, original: original ?? null });
+    }
+    if (!chosen) continue;
+    const layer = slash(path.join(checkout, chosen.layer));
+    const bytes = /\.md$/i.test(file)
+      ? Buffer.from(render(chosen.bytes.toString(), { ...values, layer })) : chosen.bytes;
+    content.get(name).set(file, { bytes, mode: chosen.mode });
+    if (file === 'SKILL.md') row.layer = chosen.layer;
+  }
+  for (const [name, { value, layer }] of switches) {
+    if (!rows.has(name) || !['on', 'off'].includes(value) && !rows.get(name).layers.includes(value)) {
+      view.checks.push(layer + ': invalid skill switch ' + name + ' = ' + value);
+    }
+  }
+  view.skills = [...rows.values()];
+  const stack = { root, checkout, view, all, guides, entry, files, content, values };
+  check(stack, rows);
+  return stack;
+}
+
+export function edit(stack, command, target) {
+  const { root, view: { owner }, files } = stack;
+  const [name, ...tail] = parts(target);
+  const dir = path.join(root, owner);
+  const layerFile = inside(dir, 'layer.json');
+  const data = config(layerFile);
+  const marks = data.reviewed ??= {};
+  if (command === 'copy') {
+    const source = files.get(target)?.at(-1);
+    if (!tail.length || !source || source.layer === owner) throw Error('Expected a lower-layer file: ' + target);
+    const file = inside(dir, 'skills/' + target);
+    mkdir(path.dirname(file));
+    fs.writeFileSync(file, source.bytes, { flag: 'wx', mode: source.mode });
+    marks[target] = source.hash;
+  } else {
+    if (command !== 'reviewed' || tail.length) throw Error('Expected a skill name');
+    const owned = [...files].filter(([key, versions]) => key.startsWith(name + '/') && versions.at(-1).layer === owner);
+    if (!owned.length) throw Error('No files in ' + owner + ' for ' + name);
+    for (const [key, versions] of owned) {
+      if (versions.length > 1) marks[key] = versions.at(-2).hash;
+      else delete marks[key];
+    }
+  }
+  // The machine's variant never changes the shared "on" field.
+  atomic(layerFile, json(data));
+  return owner + '/' + target;
+}
