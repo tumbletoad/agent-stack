@@ -9,10 +9,14 @@ export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const digest = data => createHash('sha256').update(data).digest('hex');
 export const mkdir = dir => fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 
-export function atomic(file, data) {
+export function atomic(file, data, expected) {
   const temp = file + '.' + randomUUID();
   try {
     fs.writeFileSync(temp, data, { flag: 'wx', mode: 0o600 });
+    if (expected) {
+      fs.chmodSync(temp, stat(file).mode & 0o777);
+      if (!stat(file).isFile() || digest(fs.readFileSync(file)) !== expected) throw Error('File changed on disk. Reload before saving.');
+    }
     fs.renameSync(temp, file);
   } finally {
     fs.rmSync(temp, { force: true });

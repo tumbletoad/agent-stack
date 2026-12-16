@@ -45,7 +45,7 @@ function show(view) {
 
 try {
   const options = { status: { json: flag, variant }, setup: { variant, home: list },
-    apply: install, update: install, restore: {}, copy: edit, reviewed: edit, open: {} };
+    apply: install, update: install, restore: {}, copy: edit, reviewed: edit, open: { 'no-browser': flag, variant } };
   if (!Object.hasOwn(options, command)) throw Error('Choose a command: ' + Object.keys(options).join(', '));
   const edits = command === 'copy' || command === 'reviewed';
   const { values, positionals } = parseArgs({ args, options: options[command], allowPositionals: edits });
@@ -56,7 +56,10 @@ try {
   } else if (command === 'setup') {
     console.log(json(setup(root, home, { variant: values.variant, homes: values.home })));
   } else if (command === 'restore') console.log('Restored', restore(home));
-  else if (command === 'open') console.log('The page comes next.');
+  else if (command === 'open') {
+    const { open } = await import('./server.mjs');
+    await open(root, home, values);
+  }
   else {
     const view = { status, apply, update }[command](root, home, values);
     if (values.json) console.log(json(view));
@@ -64,6 +67,7 @@ try {
     if (view.errors.length || view.stale || view.blocked) process.exitCode = 2;
   }
 } catch (error) {
-  console.error(error.message);
+  if (args.includes('--json')) console.log(json({ errors: [error.message], checks: [] }));
+  else console.error(error.message);
   process.exitCode = 1;
 }

@@ -113,10 +113,11 @@ function rollback(home, id) {
   fs.unlinkSync(state(home, 'pending.json'));
 }
 
-export function restore(home) {
+export function restore(home, expected) {
   return locked(home, () => {
     const id = load(home, 'installed.json')?.id;
     if (!id) throw Error('No install to restore');
+    if (expected && id !== expected) throw Error('The last install changed. Refresh first.');
     const dir = backup(home, id);
     const { changes } = JSON.parse(read(inside(dir, 'journal.json')));
     for (const [i, change] of changes.entries()) {

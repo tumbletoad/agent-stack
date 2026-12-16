@@ -45,9 +45,13 @@ export function layers(root) {
   return all;
 }
 
-export function top(all) {
+export function tops(all) {
   const parents = new Set([...all.values()].map(layer => layer.on));
-  const options = [...all.keys()].filter(name => !parents.has(name));
+  return [...all.keys()].filter(name => !parents.has(name));
+}
+
+export function top(all) {
+  const options = tops(all);
   if (options.length !== 1) throw Error('Choose --variant from ' + options.join(', '));
   return options[0];
 }
@@ -120,6 +124,8 @@ export function resolveStack(root, machine = {}, checkout = root) {
   }
   for (const [key, value] of Object.entries(machine.skills ?? {})) switches.set(key, { value, layer: 'machine' });
   view.settings = Object.fromEntries(settings);
+  view.resettable = Object.keys(all.get(owner).settings ?? {}).filter(key =>
+    names.slice(0, -1).some(name => Object.hasOwn(all.get(name).settings ?? {}, key)));
   const values = Object.fromEntries([...settings].map(([key, setting]) => [key, setting.value]));
   values.stack = slash(checkout);
   for (const [name, { value, layer }] of switches) {
@@ -145,7 +151,9 @@ export function resolveStack(root, machine = {}, checkout = root) {
     const limit = ['on', 'off'].includes(value) ? names.length : names.indexOf(value);
     const chosen = versions.findLast(v => names.indexOf(v.layer) <= limit);
     const sources = versions.map(v => v.layer);
-    row.files.push({ path: file, layers: sources, layer: chosen?.layer ?? null });
+    const reviewed = Object.fromEntries(sources.filter(layer => all.get(layer).reviewed?.[key])
+      .map(layer => [layer, all.get(layer).reviewed[key]]));
+    row.files.push({ path: file, layers: sources, layer: chosen?.layer ?? null, reviewed });
     for (const [i, version] of versions.entries()) {
       if (!row.layers.includes(version.layer)) row.layers.push(version.layer);
       if (names.indexOf(version.layer) < boundary) continue;

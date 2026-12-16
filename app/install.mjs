@@ -94,9 +94,12 @@ export function outsideFolder(home, key) {
   return dir;
 }
 
-export function change(root, home, command, target, { variant, layer, source } = {}) {
+export function change(root, home, command, target, { variant, layer, source, overrides } = {}) {
   return locked(home, () => {
     const stack = resolveStack(root, machineFor(root, home) ?? { variant });
+    if (overrides && json(stack.view.skills.find(s => s.name === target)?.overrides) !== json(overrides)) {
+      throw Error('The originals changed. Review them again.');
+    }
     if (command !== 'copy' || parts(target).length > 1) return edit(stack, command, target, layer, source);
     const { view } = stack;
     layer ??= view.owner;
@@ -200,7 +203,7 @@ export function plan(root, home, source = root, variant) {
     writes.push({ path: name, before: signature(current), item, append });
   }
   inventory(home, view, states);
-  const approval = digest(json([root, machine, view.conflicts, view.checks,
+  const approval = digest(json([root, machine, view.conflicts, view.errors,
     Object.entries(targets).map(([name, target]) => [name, target.hash]),
     writes.map(w => [w.path, w.before, signature(w.item)])]));
   return { view, writes, targets, approval, adopt: Object.keys(targets).some(name => !last[name]) };
@@ -208,7 +211,10 @@ export function plan(root, home, source = root, variant) {
 
 export function status(root, home, { variant } = {}) {
   try {
-    const { view } = plan(root, home, root, variant);
+    const { view, approval, adopt } = plan(root, home, root, variant);
+    view.approval = approval;
+    view.adopt = adopt;
+    view.backupId = view.registered ? load(home, 'installed.json')?.id : null;
     if (load(home, 'pending.json')) view.checks.push('Interrupted install. Run apply to recover.');
     counts(root, view);
     return view;
@@ -223,7 +229,7 @@ export function approve(home, command, result, { yes, expected, replace = [], ap
   const name = command + '-preview.json';
   if (!view.registered) throw Error('Run setup in this checkout first');
   const previous = expected ?? load(home, name);
-  if (!yes || approval !== previous && (writes.length || command === 'update')) {
+  if (!yes || approval !== previous && (writes.length || command === 'update' || expected)) {
     atomic(state(home, name), json(approval));
     return { ...view, approval, stale: !!yes };
   }
