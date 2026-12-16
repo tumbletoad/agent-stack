@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isUtf8 } from 'node:buffer';
 import { atomic, digest, inside, json, parts, stat } from './files.mjs';
-import { git, original } from './git.mjs';
+import { committed, git, original } from './git.mjs';
 import { fileInventory, outsideFolder } from './install.mjs';
 import { editable, resolveStack, stackIndex } from './layers.mjs';
 import { machineFor } from './machine.mjs';
@@ -62,12 +62,13 @@ export function readFile(root, home, request) {
   const { skill, variant, outside, reviewed } = request;
   if (outside) {
     const item = fileInventory(root, home, variant).outside.find(s => s.path === outside && s.name === skill);
-    if (!item || request.file || request.path || reviewed) throw Error('Unknown outside skill');
+    if (!item || request.file || request.path || reviewed || request.committed) throw Error('Unknown outside skill');
     const target = path.join(outsideFolder(home, outside), 'SKILL.md');
     return { ...document(target, fs.readFileSync(target)), layers: [], reviewed: null };
   }
   const stack = stackIndex(root, machineFor(root, home) ?? { variant });
   const { target, layers, reviewed: hash } = locate(stack, request);
+  if (request.committed) return document(target, committed(root, request.layer + '/' + request.path));
   if (reviewed && !hash) throw Error('No review mark for this file');
   const data = reviewed ? document(hash, original(root, hash)) : document(target, fs.readFileSync(target));
   return { ...data, layers, reviewed: hash };
@@ -82,7 +83,7 @@ export function saveFile(root, home, request) {
     const { target } = locate(stack, request);
     const current = document(target, fs.readFileSync(target));
     if (current.revision !== revision) throw Error('File changed on disk. Reload before saving.');
-    if (request.outside || request.reviewed || current.binary || typeof text !== 'string' || text.includes('\0')) {
+    if (request.outside || request.reviewed || request.committed || current.binary || typeof text !== 'string' || text.includes('\0')) {
       throw Error('Only editable text can be saved');
     }
     // A textarea exposes LF regardless of the file's line endings.

@@ -139,6 +139,29 @@ test('the tree and direct requests skip Git metadata, links and ignored files bu
   assert.equal(get('personal/secret.md'), 'private');
 });
 
+test('local changes include deletions and compare visible files with HEAD, even after staging', async t => {
+  const { api, put, at, git, commit } = await page(t);
+  git('init', '-q');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.invalid');
+  put('personal/old.md', 'removed');
+  commit('First version');
+  put('personal/guide.md', 'staged');
+  git('add', 'personal/guide.md');
+  put('personal/guide.md', 'now');
+  put('personal/notes/new file.md', 'new');
+  fs.unlinkSync(at('personal/old.md'));
+  const { layers } = await api('status');
+  assert.deepEqual(layers[0].uncommitted, []);
+  assert.deepEqual(layers[1].uncommitted.sort(), ['guide.md', 'notes/new file.md', 'old.md']);
+  assert.ok(!(await api('files')).layers[1].files.includes('old.md'));
+  const read = path => api('read', { layer: 'personal', path, committed: true });
+  assert.equal((await read('guide.md')).text, 'Guide');
+  assert.equal((await read('notes/new file.md')).text, '');
+  await assert.rejects(read('old.md'), /Unknown layer file/);
+  await assert.rejects(read('../base/layer.json'));
+});
+
 test('layer.json must still load before a save can replace it', async t => {
   const { api, get } = await page(t);
   const args = { layer: 'personal', path: 'layer.json' };

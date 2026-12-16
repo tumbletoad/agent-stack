@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { stat } from './files.mjs';
 
-function run(root, args, encoding) {
+function run(root, args, encoding, input) {
   const result = spawnSync('git', args, {
-    cwd: root, encoding, maxBuffer: 16 * 1024 * 1024, windowsHide: true, timeout: 60000,
+    cwd: root, encoding, input, maxBuffer: 16 * 1024 * 1024, windowsHide: true, timeout: 60000,
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '',
       GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=10', GIT_MERGE_AUTOEDIT: 'no' },
   });
@@ -14,6 +14,16 @@ function run(root, args, encoding) {
 
 export function git(root, ...args) {
   return run(root, args, 'utf8').trimEnd();
+}
+
+export function committed(root, path) {
+  // Batch mode distinguishes a new file from a failed Git command.
+  const result = run(root, ['cat-file', '--batch'], null, 'HEAD:' + path + '\n');
+  const end = result.indexOf(10);
+  const header = result.toString('utf8', 0, end);
+  if (header.endsWith(' missing')) return Buffer.alloc(0);
+  if (!header.includes(' blob ')) throw Error('No file at this path in the last commit');
+  return result.subarray(end + 1, -1);
 }
 
 export function original(root, hash) {
