@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { fixture } from './fixture.mjs';
+import { apply } from './install.mjs';
 import { setup } from './machine.mjs';
 import { serve } from './server.mjs';
 
@@ -130,4 +131,12 @@ test('page approvals are explicit, stale-safe and reversible', async t => {
   assert.ok((await api('apply', { expected: stale.approval, replace: [path] })).installed);
   await api('restore', { expected: (await api('status')).backupId });
   assert.equal(get('../' + path + '/SKILL.md'), 'later');
+});
+
+test('a stale browser approval cannot approve a different preview for the CLI', async t => {
+  const { api, root, home, skill } = await page(t);
+  const old = apply(root, home);
+  skill('example', 'another version');
+  assert.ok((await api('apply', { expected: old.approval })).stale);
+  assert.ok(apply(root, home, { yes: true }).stale);
 });

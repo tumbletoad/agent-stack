@@ -113,3 +113,19 @@ test('references use the installed tree, guide facts and manual policy', t => {
   assert.match(result().checks.join(), /gone-skill/);
   assert.match(result().checks.join(), /missing.md/);
 });
+
+test('copy follows a pin unless the requested version is above the destination', t => {
+  const { root, layer, skill, get } = fixture(t);
+  layer('team', { on: 'base' });
+  layer('personal', { on: 'team', skills: { task: 'base' } });
+  skill('task', 'base');
+  skill('task', 'team', 'team');
+  edit(resolveStack(root), 'copy', 'task/SKILL.md');
+  assert.equal(get('personal/skills/task/SKILL.md'), get('base/skills/task/SKILL.md'));
+});
+
+test('the real base still resolves cleanly with swarm off', () => {
+  const { view } = resolveStack(repo, { skills: { swarm: 'off' } });
+  assert.deepEqual(view.checks, []);
+  assert.deepEqual(view.errors, []);
+});
