@@ -8,10 +8,10 @@ It holds how agents should work. It holds nothing about you. Your accounts, mach
 
 | Part | What it does |
 |---|---|
-| [Base agent](skills/base-agent/SKILL.md) | The file every agent reads first: roles, non-negotiables, principles, autonomy, and working rules |
-| [Roles](skills/base-agent/roles) | Director, Lead, Worker, Reviewer, and Scout, and what each one owns |
-| [Coordination](skills/base-agent/coordination.md) | When to delegate, what a brief contains, and how many agents to run |
-| [Playbooks](skills/base-agent/playbooks) | Steps for one kind of task, such as a bug fix, a refactoring, or shipping a PR |
+| [Base agent](base/skills/base-agent/SKILL.md) | The file every agent reads first: roles, non-negotiables, principles, autonomy, and working rules |
+| [Roles](base/skills/base-agent/roles) | Director, Lead, Worker, Reviewer, and Scout, and what each one owns |
+| [Coordination](base/skills/base-agent/coordination.md) | When to delegate, what a brief contains, and how many agents to run |
+| [Playbooks](base/skills/base-agent/playbooks) | Steps for one kind of task, such as a bug fix, a refactoring, or shipping a PR |
 | `principle-*` skills | One engineering principle each, read when a line in the base agent is not enough |
 | Other skills | Git workflow, technical writing, benchmarks, plan review, council, swarm, and a decision log |
 

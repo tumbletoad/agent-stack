@@ -1,0 +1,26 @@
+{
+  "settings": {
+    "owner.name": "the owner",
+    "models.lead": "the strongest model you have",
+    "models.design": "the model with the best eye for design",
+    "models.implementation": "a strong coding model",
+    "models.review": "a strong model that did not write the code",
+    "models.plan-review": "a strong model from another vendor than the plan's author",
+    "models.optimization": "a strong model that did not write the code",
+    "models.scout": "a small, fast model",
+    "models.council": "the strongest available model from each of three vendors",
+    "workers": 5
+  },
+  "about": {
+    "owner.name": "The person the agents work for",
+    "models.lead": "Leads a task and takes the important decisions",
+    "models.design": "Designs and builds user interfaces",
+    "models.implementation": "Builds clearly defined parts",
+    "models.review": "Reviews code before it lands",
+    "models.plan-review": "Checks a plan before work starts",
+    "models.optimization": "Makes existing code faster or lighter",
+    "models.scout": "Finds and summarizes facts",
+    "models.council": "Gives independent opinions when you ask for a council",
+    "workers": "The most building agents at once per project"
+  }
+}

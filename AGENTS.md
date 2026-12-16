@@ -1,6 +1,6 @@
 # agent-stack
 
-The public, shared part of an agent setup. Agents write and maintain it for agents. Read `skills/base-agent/SKILL.md` first. This file adds only what is specific to this repository.
+The public, shared part of an agent setup. Agents write and maintain it for agents. Read `base/skills/base-agent/SKILL.md` first. This file adds only what is specific to this repository.
 
 ## What belongs here
 
@@ -13,7 +13,7 @@ The public, shared part of an agent setup. Agents write and maintain it for agen
 
 - Run `git pull --ff-only` before you read or edit.
 - Agents read this checkout directly, so a saved edit is live at once. Draft a larger change in a separate worktree.
-- For a skill or an instruction file, follow `skills/base-agent/playbooks/authoring-a-skill.md`.
+- For a skill or an instruction file, follow `base/skills/base-agent/playbooks/authoring-a-skill.md`.
 - A rule lives in one place: the base agent for every agent, `roles/` for one role, a skill or playbook for one kind of task.
 - Keep the notices in `THIRD_PARTY_NOTICES.md` complete when you take text from another project.
 

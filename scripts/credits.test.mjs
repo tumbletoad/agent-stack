@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('../skills/git-workflow/credits.mjs', import.meta.url));
+const script = fileURLToPath(new URL('../base/skills/git-workflow/credits.mjs', import.meta.url));
 const opus = 'Claude Opus 5.5';
 const fable = 'Claude Fable 5.2';
 const astra = 'GPT-6.3 Astra';

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Parts of `skills/` are adapted from the two MIT-licensed projects below. Most `principle-*` skills are word for word from pstack, and the base agent and its playbooks follow its structure. The council and plan review skills started from tstack.
+Parts of `base/skills/` are adapted from the two MIT-licensed projects below. Most `principle-*` skills are word for word from pstack, and the base agent and its playbooks follow its structure. The council and plan review skills started from tstack.
 
 ## [pstack](https://github.com/cursor/plugins/tree/main/pstack)
 
