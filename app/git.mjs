@@ -25,14 +25,18 @@ export function original(root, hash) {
 }
 
 export function counts(root, view) {
-  if (!stat(root + '/.git')) return;
+  if (!stat(root + '/.git')) {
+    for (const layer of view.layers) layer.uncommitted = [];
+    return;
+  }
   const changed = git(root, 'status', '--porcelain', '-z', '--no-renames', '-uall').split('\0');
   const branch = git(root, 'branch', '--show-current');
   const upstream = branch && git(root, 'for-each-ref', '--format=%(upstream)', 'refs/heads/' + branch);
   const pending = upstream && git(root, 'for-each-ref', '--format=%(objectname)', upstream);
   const files = pending ? git(root, 'log', '--format=%x00%H', '--name-only', '-z', pending + '..HEAD') : '';
   for (const layer of view.layers) {
-    layer.uncommitted = changed.filter(line => line.slice(3).startsWith(layer.name + '/')).length;
+    const prefix = layer.name + '/';
+    layer.uncommitted = changed.filter(line => line.startsWith(prefix, 3)).map(line => line.slice(3 + prefix.length));
     layer.unpushed = pending ? files.split(/\0(?=[a-f0-9]{40}\0)/).filter(commit =>
       commit.split('\0').some(file => file.trimStart().startsWith(layer.name + '/'))).length : null;
   }
