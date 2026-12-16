@@ -41,7 +41,7 @@ function dispatch(root, home, request) {
       return restore(home, expected);
     case 'apply': case 'update':
       if (!Array.isArray(replace) || !Array.isArray(append)) throw Error('Invalid conflict choices');
-      return (op === 'update' ? update : apply)(root, home, { expected, yes: !!expected, replace, append });
+      return (op === 'update' ? update : apply)(root, home, { expected: expected ?? null, yes: !!expected, replace, append });
     default: throw Error('Unknown command');
   }
 }

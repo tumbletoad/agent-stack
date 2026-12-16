@@ -228,9 +228,11 @@ export function approve(home, command, result, { yes, expected, replace = [], ap
   const { view, approval, writes, targets } = result;
   const name = command + '-preview.json';
   if (!view.registered) throw Error('Run setup in this checkout first');
-  const previous = expected ?? load(home, name);
+  // Only a CLI invocation uses the on-disk preview. Each browser tab carries its own.
+  const cli = expected === undefined;
+  const previous = cli ? load(home, name) : expected;
   if (!yes || approval !== previous && (writes.length || command === 'update' || expected)) {
-    atomic(state(home, name), json(approval));
+    if (cli) atomic(state(home, name), json(approval));
     return { ...view, approval, stale: !!yes };
   }
   if (view.errors.length) return view;
@@ -244,7 +246,7 @@ export function approve(home, command, result, { yes, expected, replace = [], ap
   }
   merge?.();
   const backup = install(home, writes, targets, result.adopt);
-  fs.rmSync(state(home, name), { force: true });
+  if (cli) fs.rmSync(state(home, name), { force: true });
   return { ...view, installed: true, backup };
 }
 

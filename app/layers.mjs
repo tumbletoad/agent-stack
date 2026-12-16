@@ -189,10 +189,13 @@ export function edit(stack, command, target, owner = stack.view.owner, sourceLay
   const layerFile = inside(dir, 'layer.json');
   const data = config(layerFile);
   const marks = data.reviewed ??= {};
-  const lower = versions => versions.filter(v => view.layers.slice(0, index).some(l => l.name === v.layer));
+  const below = new Set(view.layers.slice(0, index).map(l => l.name));
+  const lower = versions => versions.filter(v => below.has(v.layer));
   if (command === 'copy') {
     const versions = lower(files.get(target) ?? []);
-    const source = sourceLayer ? versions.find(v => v.layer === sourceLayer) : versions.at(-1);
+    const row = view.skills.find(s => s.name === name);
+    const active = row?.files.find(f => f.path === tail.join('/'))?.layer;
+    const source = versions.find(v => v.layer === (sourceLayer ?? active)) ?? (!sourceLayer && versions.at(-1));
     if (!tail.length || !source) throw Error('Expected a lower-layer file: ' + target);
     const file = inside(dir, 'skills/' + target);
     mkdir(path.dirname(file));

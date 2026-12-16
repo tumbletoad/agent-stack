@@ -34,7 +34,7 @@ Use Node 22 or newer and Git. Run `node app/stack.mjs` with a command from this 
 | `reviewed name` | Mark the skill's current originals as reviewed |
 | `open` | Open the local page. Use `--no-browser` to print the address only. Ctrl+C stops the server |
 
-Use `--variant name` with `status`, `open`, `copy` or `reviewed` to choose a developer branch. For `copy` and `reviewed`, `--layer name` selects an editable layer. The default is the top layer.
+Use `--variant name` with `status`, `open`, `copy` or `reviewed` to select the top layer in a developer checkout. For `copy` and `reviewed`, `--layer name` selects an editable layer. The default is the top layer.
 
 Start with a fresh clone. If it has no `personal/`, `setup` creates it and moves the remote address to `personal/layer.json` so you can't push private edits upstream. An existing personal clone keeps its remote.
 

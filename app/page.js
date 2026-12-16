@@ -4,6 +4,8 @@ const token = location.hash.slice(1);
 const tabs = ['Skills', 'Settings', 'Stack', 'Update', 'Install'];
 let view, variant, preview, route = { page: 'Skills' }, dirty = false, busy = false;
 const countOf = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
+let changedDuringRequest = false;
+main.addEventListener('input', () => { if (busy) changedDuringRequest = true; });
 let query = '', filter = '', sort = 'Skill', direction = 1, scroll = 0;
 const node = (tag, cls, ...children) => {
   const el = document.createElement(tag);
@@ -68,6 +70,7 @@ function warn(text) {
 async function run(action) {
   if (busy) return;
   busy = true;
+  changedDuringRequest = false;
   document.body.setAttribute('aria-busy', 'true');
   try {
     await action();
@@ -104,7 +107,6 @@ async function go(next) {
 }
 
 async function refresh(next = route, focus = false) {
-  const before = $('textarea')?.value;
   const latest = await api('status');
   if (latest.options) {
     if (dirty) return warn('Choose a variant after saving your edits.');
@@ -117,7 +119,7 @@ async function refresh(next = route, focus = false) {
   if (next.compare) {
     other = await api('read', next.compare === '/reviewed' ? { ...next, reviewed: true } : { ...next, layer: next.compare });
   }
-  if ($('textarea')?.value !== before) return;
+  if (changedDuringRequest) return;
   if (focus && dirty) {
     if (detail && detail.revision !== $('textarea')?.dataset.revision) warn('Changed on disk. Your unsaved text is still here.');
     return;
@@ -225,7 +227,8 @@ function skills() {
       const toggle = s.path ? null : button('', async () => {
         await api('switch', { key: s.name, value: s.enabled ? 'off' : 'on', previous: s.rule });
         await refresh();
-        $('.skills').querySelectorAll('[role=switch]')[matches.filter(r => !r.path).indexOf(s)]?.focus({ preventScroll: true });
+        const switches = document.querySelectorAll('.skills [role=switch]');
+        Array.from(switches).find(el => el.getAttribute('aria-label') === s.name)?.focus({ preventScroll: true });
       }, 'switch');
       if (toggle) {
         toggle.setAttribute('role', 'switch');
@@ -264,7 +267,10 @@ function fileView(detail, other) {
     const same = row.files.find(f => f.path === name).layers.includes(layer);
     return openSkill(skill, name, same ? layer : undefined);
   }));
-  if (outside) controls.append(note('Outside'));
+  if (outside) {
+    const copies = view.outside.filter(s => s.name === skill).map(s => s.path);
+    controls.append(copies.length > 1 ? select('Outside copy', copies, outside, path => openSkill(skill, file, null, path)) : note('Outside'));
+  }
   else controls.append(label('Layer', select('Layer', layers, layer, name => go({ page, skill, layer: name, file }))));
   const alternatives = layers?.filter(l => l !== layer) ?? [];
   if (versions?.reviewed[layer]) alternatives.push(['/reviewed', 'Last reviewed original']);
@@ -276,16 +282,17 @@ function fileView(detail, other) {
   controls.append(access);
   const paths = node('div', 'paths', code(detail.path), other && code(other.path));
   main.replaceChildren(controls, paths);
-  const changes = row?.overrides.filter(o => o.layer === layer) ?? [];
-  if (changes.length) {
+  if (row?.overrides.length) {
+    const changes = row.overrides.filter(o => o.layer === layer);
     const review = button('Mark as reviewed', async () => {
       if (!discard()) return;
       if (changes.length > 1 && !confirm('Mark all ' + changes.length + ' changed originals in ' + skill + ' as reviewed?')) return;
       await api('reviewed', { skill, layer, overrides: row.overrides });
       await refresh({ page, skill, layer, file });
     });
-    main.append(bar(node('span', 'Review', 'Original changed'), ...changes.map(o =>
-      button(o.path, () => openSkill(skill, o.path, layer), 'link')), review));
+    main.append(bar(node('span', 'Review', 'Original changed'), ...row.overrides.map(o =>
+      button(o.layer + '/' + o.path, () => openSkill(skill, o.path, o.layer), 'link')),
+    changes.length > 0 && review));
   }
   if (skill) {
     const current = view.layers.findIndex(l => l.name === layer);
