@@ -1,14 +1,15 @@
 import { app } from './app.js';
 import { node, bar, button, code, note, countOf } from './ui.js';
 import { skills } from './skills.js';
-import { editor, originalLayer } from './editor.js';
-import { settings, stack } from './settings.js';
+import { overview } from './overview.js';
+import { editor, load, changed } from './editor.js';
+import { settings } from './settings.js';
 import { changes, update } from './changes.js';
 
 Object.assign(app, { run, navigation, refresh });
 const { main, footer, go, warn, choose, api } = app;
 const $ = selector => document.querySelector(selector);
-const tabs = ['Skills', 'Settings', 'Stack', 'Update', 'Install'];
+const tabs = ['Overview', 'Skills', 'Editor', 'Settings', 'Update', 'Install'];
 let queue = Promise.resolve(), activity = 0, edited = false;
 main.addEventListener('input', () => { edited = true; });
 for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => { activity++; });
@@ -60,19 +61,15 @@ async function refresh(next = app.route, focus) {
     return;
   }
   if (!latest.layers) throw Error(latest.errors.join('\n'));
-  const { skill, file, layer, compare } = next;
-  const source = compare === '/changes' ? originalLayer(latest.skills.find(s => s.name === skill), file, layer) : layer;
-  const detail = file && await api('read', { ...next, layer: source });
-  const other = compare && await api('read', compare.startsWith('/') ? { ...next, reviewed: true } : { ...next, layer: compare });
+  const file = next.page === 'Editor' ? await load(app, latest, next) : null;
   // Replacing a pressed button before release cancels its click.
   while ($('button:active')) await new Promise(requestAnimationFrame);
   if (focus ? focus !== activity : edited && app.dirty) return;
   if (focus && app.dirty) {
-    if (detail && detail.revision !== main.dataset.revision) $('textarea').showDisk(detail);
+    if (file && file.revision !== app.file.revision) changed(app, file);
     return;
   }
-  if (focus && JSON.stringify(app.view) === JSON.stringify(latest) && (!detail ||
-    detail.revision === main.dataset.revision && other?.revision === (main.dataset.other || undefined))) return;
+  if (focus && file?.revision === app.file?.revision && JSON.stringify(app.view) === JSON.stringify(latest)) return;
   const list = $('.skills');
   if (list) app.skillScroll = list.scrollTop;
   const active = document.activeElement;
@@ -83,13 +80,11 @@ async function refresh(next = app.route, focus) {
   app.dirty = false;
   warn(view.errors.join('\n'));
   navigation();
-  main.dataset.revision = detail?.revision ?? '';
-  main.dataset.other = other?.revision ?? '';
-  app.file = detail && { detail, other, source };
-  if (detail) editor(app);
+  app.file = file;
+  if (next.page === 'Editor') editor(app);
+  else if (next.page === 'Overview') main.replaceChildren(overview(app));
   else if (next.page === 'Skills') skills(app);
   else if (next.page === 'Settings') settings(app);
-  else if (next.page === 'Stack') stack(app);
   else if (!view.registered) main.replaceChildren(bar('Only the checkout registered with setup can update or install.'));
   else if (next.page === 'Install') changes(app, view);
   else update(app);
@@ -104,9 +99,6 @@ async function refresh(next = app.route, focus) {
 
 window.addEventListener('beforeunload', e => {
   if (app.dirty) { e.preventDefault(); e.returnValue = true; }
-});
-window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && app.route.file) run(() => go({ page: app.route.page }));
 });
 window.addEventListener('focus', () => {
   if (document.body.hasAttribute('aria-busy')) return;

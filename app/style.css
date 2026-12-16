@@ -15,7 +15,7 @@
 body, pre, ul { margin: 0 }
 body {
   height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
-  font: 13px/1.35 var(--sans); overflow: hidden;
+  font: 14px/1.45 var(--sans); overflow: hidden;
 }
 header, nav, .bar, footer, label, .actions { display: flex; align-items: center }
 header, footer, .bar { flex: none; gap: 10px; padding: 6px 14px; background: var(--card); border-bottom: 1px solid var(--line) }
@@ -33,10 +33,10 @@ label, .actions { gap: 6px }
 label { min-width: 0; color: var(--sub) }
 button, select, input {
   font: inherit; color: var(--ink); background: var(--inset); border: 1px solid var(--line);
-  padding: 3px 8px; border-radius: 4px; min-height: 26px; max-width: 100%;
+  padding: 6px 12px; border-radius: 8px; min-height: 34px; max-width: 100%;
 }
 button, select { cursor: pointer }
-button { font-weight: 500; white-space: nowrap }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 550; white-space: nowrap }
 select { padding-right: 2px; min-width: 0 }
 input[type=checkbox] { margin: 0; accent-color: var(--brand) }
 button:hover:not(:disabled), select:hover { border-color: var(--blue); background: var(--soft) }
@@ -83,4 +83,22 @@ ul { padding: 8px 32px; overflow-wrap: anywhere }
   .bar .link { white-space: normal; overflow-wrap: anywhere }
   .actions { flex-wrap: wrap }
   footer { font-size: 11px; white-space: nowrap }
+}
+
+[hidden] { display: none !important }
+button svg { flex: none }
+.icon-button { padding: 6px; min-width: 34px }
+.menu { max-width: 100%; color: var(--ink) }
+@supports (appearance: base-select) {
+  .menu, .menu::picker(select) { appearance: base-select }
+  .menu { align-items: center; gap: 8px; padding-right: 10px }
+  .menu selectedcontent { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  .menu::picker(select) {
+    margin-block: 4px; padding: 4px; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px #10141e22;
+    max-width: calc(100vw - 16px); max-height: 45vh;
+  }
+  .menu option { padding: 7px 10px; gap: 8px; border-radius: 6px; overflow-wrap: anywhere }
+  .menu option:checked { color: var(--blue); background: var(--wash) }
+  .menu option:is(:hover, :focus) { background: var(--soft) }
 }

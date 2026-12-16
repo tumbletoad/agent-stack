@@ -4,7 +4,7 @@ const token = location.hash.slice(1);
 let variant;
 
 export const app = {
-  main, footer, view: undefined, preview: undefined, route: { page: 'Skills' }, dirty: false,
+  main, footer, view: undefined, preview: undefined, route: { page: 'Overview' }, dirty: false,
   api, warn, discard, go, choose, openSkill,
 };
 
@@ -36,12 +36,13 @@ async function go(next) {
 
 async function choose(name) {
   variant = name;
-  await app.refresh({ page: 'Skills' });
+  await app.refresh({ page: 'Overview' });
 }
 
 function openSkill(name, file, layer, outside) {
+  if (outside) return go({ page: 'Editor', skill: name, outside });
   const skill = app.view.skills.find(s => s.name === name);
-  const version = skill?.files.find(f => f.path === (file ?? 'SKILL.md')) ?? skill?.files[0];
-  return go({ page: 'Skills', skill: name, file: version?.path ?? 'SKILL.md',
-    layer: layer ?? version?.layer ?? version?.layers.at(-1), outside });
+  const version = skill.files.find(f => f.path === (file ?? 'SKILL.md')) ?? skill.files[0];
+  return go({ page: 'Editor', layer: layer ?? version.layer ?? version.layers.at(-1),
+    path: 'skills/' + name + '/' + version.path });
 }

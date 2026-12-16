@@ -1,3 +1,4 @@
+import { icon } from './visual.js';
 import { app } from './app.js';
 
 export const countOf = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
@@ -16,6 +17,29 @@ export const button = (text, action, cls = '') => {
   el.onclick = () => app.run(action);
   return el;
 };
+export function iconButton(symbol, title, action, cls = '') {
+  const el = button(typeof symbol === 'string' ? icon(symbol) : symbol, action, 'icon-button ' + cls);
+  el.setAttribute('aria-label', title);
+  el.title = title;
+  return el;
+}
+
+// Keep native selection, type-ahead and keyboard navigation for rich options too.
+export function menu(title, options, value, change) {
+  const el = select(title, [], value, change);
+  el.className = 'menu';
+  if ('HTMLSelectedContentElement' in window) {
+    el.append(node('button', '', node('selectedcontent', '')));
+  }
+  for (const option of options) {
+    const item = node('option', '', option.content);
+    item.value = option.value;
+    el.append(item);
+  }
+  el.value = value;
+  return el;
+}
+
 export function select(title, options, value, change) {
   const el = node('select', '');
   el.setAttribute('aria-label', title);
