@@ -208,8 +208,6 @@ function linkSkills() {
 // 1. The entry point, generated from one template for every tool home.
 if (only.includes('instructions')) {
   const template = fs.readFileSync(path.join(stack, manifest.instructions), 'utf8');
-  const vars = { stack: posix(stack), skills: posix(indexes[0]), machine };
-  const text = template.replace(/\{\{(\w+)\}\}/g, (all, key) => vars[key] ?? fail(`Unknown variable ${all} in ${manifest.instructions}.`));
   for (const [, name] of template.matchAll(/\{\{skills\}\}\/([\w-]+)\/SKILL\.md/g)) {
     if (!available(name) || rules[name]?.tools) broken.add('missing entry guide ' + name);
   }
@@ -218,6 +216,8 @@ if (only.includes('instructions')) {
     else broken.add('missing entry guide ' + guide);
   }
   for (const h of homes) {
+    const vars = { stack: posix(stack), skills: posix(indexes[0]), machine, tool: h.tool };
+    const text = template.replace(/\{\{(\w+)\}\}/g, (all, key) => vars[key] ?? fail(`Unknown variable ${all} in ${manifest.instructions}.`));
     const header = h.instructions.endsWith('.mdc') ? '---\nalwaysApply: true\n---\n\n' : '';
     writeIfChanged('instructions', path.join(h.home, h.instructions), Buffer.from(header + text));
   }

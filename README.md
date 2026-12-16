@@ -26,6 +26,7 @@ A stack is a folder with a `manifest.json`, an entry point, a `local.md`, and op
 - Every skill of every layer is linked into one skills folder.
 - A skill in a later layer replaces the skill of the same name in an earlier one.
 - `local.md` adds facts and smaller corrections. It wins over the base agent.
+- The entry point is a template. It can use `{{skills}}`, `{{stack}}`, `{{machine}}`, and `{{tool}}`.
 
 The links point at the checkouts, so a pull updates every agent on that machine.
 

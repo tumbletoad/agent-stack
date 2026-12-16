@@ -75,6 +75,14 @@ test('every home gets the entry point, and one index links each skill to its liv
   assert.ok(!has('.cache'));
 });
 
+test('the entry point can tell each agent which tool and machine it runs on', t => {
+  const { put, read, run } = fixture(t);
+  put('mine/entry.md', '{{tool}} on {{machine}}');
+  run(0, '--apply');
+  assert.equal(read('codex/AGENTS.md'), 'codex on sandbox');
+  assert.equal(read('second/CLAUDE.md'), 'claude on sandbox');
+});
+
 test('a later layer replaces a skill, and dropping the override restores the shared one', t => {
   const { at, run } = fixture(t);
   run(0, '--apply');
