@@ -66,7 +66,8 @@ function navigation() {
   const incoming = preview?.incoming.reduce((sum, item) => sum + item.commits.length, 0) ?? 0;
   pending.dataset.page = incoming ? 'Update' : 'Install';
   const files = (incoming ? preview : view).changes.length;
-  pending.replaceChildren(icon(incoming ? 'update' : 'install'), 'Changes', node('span', 'count', files || incoming));
+  pending.replaceChildren(icon(incoming ? 'update' : 'install'), 'Changes',
+    files || incoming ? node('span', 'count', files || incoming) : '');
   pending.title = countOf(files, 'file') + ' to change' + (incoming ? ' · ' + countOf(incoming, 'incoming commit') : '');
   pending.classList.toggle('current', ['Install', 'Update'].includes(route.page));
 }

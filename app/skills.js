@@ -46,10 +46,10 @@ export function skills(app) {
   const common = states.size === 1 ? state(view.skills[0]) : null;
   const summary = conflicts > view.skills.length / 2
     ? countOf(conflicts, 'skill') + (conflicts === 1 ? ' has' : ' have') + ' files that need a decision.'
-    : common && 'All stack skills · ' + common;
+    : common && 'All skills: ' + common.toLowerCase();
   const heading = node('div', 'heading', node('h1', '', 'Skills'),
     summary && node('div', 'summary', icon('info'), summary,
-      view.registered && button(['Install', icon('right')], () => app.go({ page: 'Install' }), 'link')));
+      view.registered && view.changes.length > 0 && button(['Install', icon('right')], () => app.go({ page: 'Install' }), 'link')));
   const search = node('input', 'search');
   search.type = 'search';
   search.placeholder = 'Filter skills…';
