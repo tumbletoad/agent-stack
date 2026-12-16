@@ -31,9 +31,7 @@ function checkout(root) {
 
 // A private index preserves both versions of a partly staged file. Even
 // write-tree may refresh the index, so use the copy from the first read.
-function trees(root, index, temp) {
-  const copy = path.join(temp, 'index');
-  fs.copyFileSync(index, copy);
+function trees(root, copy) {
   const old = process.env.GIT_INDEX_FILE;
   process.env.GIT_INDEX_FILE = copy;
   try {
@@ -43,7 +41,6 @@ function trees(root, index, temp) {
   } finally {
     if (old === undefined) delete process.env.GIT_INDEX_FILE;
     else process.env.GIT_INDEX_FILE = old;
-    fs.rmSync(copy, { force: true });
   }
 }
 
@@ -56,17 +53,41 @@ function checkpoint(root, before, [staged, work]) {
   return work === staged ? first : save(work, first, 'Save local stack changes before updating');
 }
 
+// Hold Git's index lock across the final comparison and publication. A
+// concurrent git add must never be overwritten by our earlier snapshot.
+function publish(root, { branch, before, index }, local, saved) {
+  const lock = index + '.lock';
+  fs.copyFileSync(index, lock, fs.constants.COPYFILE_EXCL);
+  try {
+    const now = checkout(root);
+    if (now.before !== before || now.branch !== branch || json(trees(root, lock)) !== json(local)) {
+      throw Error('Checkout changed. Preview update again.');
+    }
+    if (saved !== before) git(root, 'update-ref', 'HEAD', saved, before);
+    fs.renameSync(lock, index);
+  } catch (error) {
+    fs.rmSync(lock, { force: true });
+    throw error;
+  }
+}
+
 function fetch(root, dir, checking, source, address, ref) {
   // Resolve relative URLs from the checkout, but isolate FETCH_HEAD and
   // leave remote-tracking branches alone during a check.
-  git(root, '--git-dir=' + dir, '--work-tree=' + root, 'fetch', ...(checking ? ['--refmap='] : []), '--no-tags',
-    '--no-recurse-submodules', '--', address, ref);
+  try {
+    git(root, '--git-dir=' + dir, '--work-tree=' + root, 'fetch', ...(checking ? ['--refmap='] : []),
+      '--no-tags', '--no-recurse-submodules', '--', address, ref);
+  } catch (error) {
+    const name = source === 'own' ? 'your remote stack' : 'the underlying stack';
+    throw Error('Git could not fetch updates from ' + name + '.\n' + error.message);
+  }
   const sha = git(root, '--git-dir=' + dir, 'rev-parse', 'FETCH_HEAD^{commit}');
   const range = 'HEAD..' + sha;
   const commits = git(root, 'log', '--format=%h %s', range).split('\n').filter(Boolean);
   const names = git(root, 'log', '--format=', '--name-only', '-z', range).split('\0');
   const skills = [...new Set(names.map(s => /^[^/]+\/skills\/([^/]+)\//.exec(s.trim())?.[1]).filter(Boolean))];
-  return { source, sha, commits, skills };
+  const name = path.basename(address.split(/[?#]/)[0], '.git');
+  return { source, name, sha, commits, skills };
 }
 
 // Merge away from the working checkout. Only a fully resolved commit can reach it.
@@ -98,12 +119,15 @@ export function update(root, home, options = {}) {
   function run() {
     const machine = machineFor(root, home);
     if (!machine) throw Error('Run setup in this checkout first');
-    const { branch, before, index } = checkout(root);
+    const start = checkout(root);
+    const { branch, before, index } = start;
     const temp = fs.mkdtempSync(state(home, 'merge-'));
     const source = path.join(temp, 'stack');
     try {
       const current = plan(root, home);
-      const local = trees(root, index, temp);
+      const copy = path.join(temp, 'index');
+      fs.copyFileSync(index, copy);
+      const local = trees(root, copy);
       const saved = checkpoint(root, before, local);
       git(root, 'worktree', 'add', '--detach', source, saved);
       const dir = git(source, 'rev-parse', '--absolute-git-dir');
@@ -129,18 +153,12 @@ export function update(root, home, options = {}) {
       const tree = git(source, 'rev-parse', 'HEAD^{tree}');
       result.approval = digest(json([before, branch, local, incoming, tree, current.approval, result.approval]));
       return approve(home, 'update', result, options, () => {
-        const now = checkout(root);
-        if (now.before !== before || now.branch !== branch || json(trees(root, index, temp)) !== json(local)) {
-          throw Error('Checkout changed. Preview update again.');
-        }
-        if (saved !== before) {
-          git(root, 'update-ref', 'HEAD', saved, before);
-          git(root, 'read-tree', saved);
-        }
+        publish(root, start, local, saved);
         if (head(source) !== saved) git(root, 'merge', '--ff-only', '--no-overwrite-ignore', head(source));
       });
     } finally {
       if (stat(path.join(source, '.git'))) git(root, 'worktree', 'remove', '--force', source);
+      fs.rmSync(path.join(temp, 'index'), { force: true });
       fs.rmdirSync(temp);
     }
   }
