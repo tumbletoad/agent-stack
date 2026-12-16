@@ -115,6 +115,11 @@ button svg { flex: none }
   .menu option:checked { color: var(--blue); background: var(--wash) }
   .menu option:is(:hover, :focus) { background: var(--soft) }
 }
+.tooltip {
+  position: fixed; z-index: 20; pointer-events: none; width: max-content; max-width: min(300px, 100vw - 16px);
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px #0002;
+  background: var(--ink); color: var(--card); white-space: normal; text-align: left; font: 400 13px/1.5 var(--sans);
+}
 .switch {
   width: 32px; height: 18px; min-height: 0; border-radius: 12px; padding: 3px;
   background: var(--quiet); border: 0; vertical-align: middle;

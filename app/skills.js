@@ -1,7 +1,24 @@
 import { icon, tone } from './visual.js';
-import { node, note, button, select, table, countOf } from './ui.js';
+import { node, note, button, select, table, countOf, tooltip } from './ui.js';
 
 let query = '', filter = '', sort = 'Skill', direction = 1;
+
+const explain = {
+  Mode: 'Auto: agents load this skill by themselves when it fits the task. Manual: only when you or another skill asks for it.',
+  'Used by': 'How many other skills refer to this skill.',
+  State: 'What is installed on this computer and what will change at the next install.',
+  Layers: 'Layers that contain this skill. The filled label shows which version is in use.',
+  Auto: 'Agents load this skill by themselves when it fits the task.',
+  Manual: 'Agents load this skill only when you or another skill asks for it.',
+  Outside: 'This skill is on this computer, outside the stack.',
+  Review: 'The original changed. Compare it with your copy in the editor.',
+  Off: 'The next install leaves this skill out.',
+  Conflict: 'Choose what to do with existing files on the Changes page.',
+  New: 'The next install adds this skill.',
+  Changed: 'The next install updates this skill.',
+  Installed: 'The installed skill matches the stack.',
+  Absent: 'This skill is not installed on this computer.',
+};
 
 function state(s) {
   if (s.path) return 'Outside';
@@ -57,8 +74,8 @@ export function skills(app) {
     ? countOf(conflicts, 'skill') + (conflicts === 1 ? ' has' : ' have') + ' files that need a decision.'
     : common && 'All skills: ' + common.toLowerCase();
   const heading = node('div', 'heading', node('h1', '', 'Skills'),
-    summary && node('div', 'summary', icon('info'), summary,
-      view.registered && view.changes.length > 0 && button(['Install', icon('right')], () => app.go({ page: 'Install' }), 'link')));
+    summary && node('div', 'summary', icon('info'), tooltip(note(summary), explain[common]),
+      view.registered && view.changes.length > 0 && button(['Changes', icon('right')], () => app.go({ page: 'Changes' }), 'link')));
   const search = node('input', 'search');
   search.type = 'search';
   search.placeholder = 'Filter skills…';
@@ -92,13 +109,13 @@ export function skills(app) {
       a.name.localeCompare(b.name)));
     count.textContent = matches.length + ' of ' + rows.length;
     order.value = (direction < 0 ? '-' : '') + sort;
-    const head = Object.keys(columns).map(name => button([name,
+    const head = Object.keys(columns).map(name => tooltip(button([name,
       sort === name && icon(direction > 0 ? 'chevron-up' : 'chevron-down')], () => {
       direction = sort === name ? -direction : 1;
       sort = name;
       draw();
       panel.querySelectorAll('th button')[Object.keys(columns).indexOf(name)].focus();
-    }, 'link'));
+    }, 'link'), explain[name]));
     const body = matches.map(s => {
       const title = button(s.name, () => openSkill(s.name, null, null, s.path), 'link name');
       title.title = s.name;
@@ -110,7 +127,8 @@ export function skills(app) {
       const status = state(s);
       const badge = status === common ? null : node('span', summary && status === 'Conflict' ? 'state quiet' : 'state ' + status,
         status === 'Conflict' ? 'Needs a decision' : status);
-      return [title, description, tags(view, s), note(columns.Mode(s)), used, badge, toggle];
+      const mode = columns.Mode(s);
+      return [title, description, tags(view, s), tooltip(note(mode), explain[mode]), used, tooltip(badge, explain[status]), toggle];
     });
     const grid = table(head, body, common ? 'uniform' : '');
     grid.tHead.rows[0].cells[Object.keys(columns).indexOf(sort)].setAttribute('aria-sort', direction > 0 ? 'ascending' : 'descending');

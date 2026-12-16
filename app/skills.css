@@ -14,7 +14,8 @@
 .skills-page :is(input, select) { width: 100%; padding-left: 34px; height: 36px }
 .skills-page .tools span { font-size: 13px; margin-left: auto }
 .skills-page .order { display: none }
-.skills-page table { table-layout: fixed }
+.skills-page td:nth-child(2) { max-width: 0 }
+.skills-page td:first-child { white-space: nowrap }
 .skills-page th { position: sticky; top: 0; z-index: 1; background: var(--inset) }
 .skills-page :is(th, td) { padding: 5px 9px; height: 39px }
 .skills-page :is(th, td):first-child { padding-left: 17px }
@@ -28,10 +29,12 @@
 .skills-page th:nth-child(7) { width: 64px }
 .skills-page :is(th, td):is(:nth-child(5), :last-child) { text-align: center }
 .skills-page .uniform :is(td, th):nth-child(6) { display: none }
-.skills-page .name, .skills-page .description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.skills-page .name { color: var(--ink); text-align: left; width: 100% }
+.skills-page .description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.skills-page .name { display: block; color: var(--ink); text-align: left; width: 100% }
 .skills-page .name:hover { color: var(--blue) }
 .skills-page .description { color: var(--sub) }
+.skills-page [aria-description]:not(button) { cursor: help }
+.skills-page :is(.tag, .state) { white-space: nowrap }
 .skills-page .tags { gap: 4px }
 .skills-page .tag:not(.active) { background: transparent; box-shadow: inset 0 0 0 1px var(--line) }
 .skills-page .state { display: inline-flex; gap: 6px; align-items: center; color: var(--sub); font-size: 13px }
@@ -42,6 +45,12 @@
 .skills-page .Changed { --dot: var(--purple) }
 .skills-page .New { --dot: var(--teal) }
 .skills-page .empty { color: var(--sub); padding: 24px; text-align: center }
+@media (min-width: 961px) and (max-width: 1150px) {
+  .skills-page :is(th, td) { padding-inline: 6px; font-size: 13px }
+  .skills-page th:nth-child(3) { width: 14% }
+  .skills-page th:nth-child(6) { width: 122px }
+  .skills-page th:nth-child(7) { width: 54px }
+}
 @media (max-width: 960px) {
   .skills-page { margin-block: 18px; gap: 12px }
   .skills-page .order { display: block }
@@ -53,7 +62,7 @@
   .skills-page tr td, .skills-page tr td:first-child { padding: 0; height: auto; border: 0; font-size: 12px }
   .skills-page tr td:first-child { width: calc(100% - 46px); font-size: 14px }
   .skills-page .name { white-space: normal; overflow-wrap: anywhere }
-  .skills-page td:nth-child(2) { width: 100%; font-size: 13px }
+  .skills-page td:nth-child(2) { max-width: none; width: 100%; font-size: 13px }
   .skills-page .description { white-space: normal }
   .skills-page td:nth-child(5)::before { content: 'Used by '; color: var(--sub) }
   .skills-page td:last-child { position: absolute; right: 14px; top: 13px }

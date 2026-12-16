@@ -1,6 +1,9 @@
 import { icon } from './visual.js';
 import { app } from './app.js';
 
+export const providerNames = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', grok: 'Grok' };
+export const providerFolder = ({ home, tool, custom }) => custom ? { home, tool } : home;
+
 export const countOf = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
 export const node = (tag, cls, ...children) => {
   const el = document.createElement(tag);
@@ -21,6 +24,29 @@ export function iconButton(symbol, title, action, cls = '') {
   const el = button(typeof symbol === 'string' ? icon(symbol) : symbol, action, 'icon-button ' + cls);
   el.setAttribute('aria-label', title);
   el.title = title;
+  return el;
+}
+
+const tip = node('span', 'tooltip');
+tip.setAttribute('role', 'tooltip');
+tip.setAttribute('aria-hidden', 'true');
+document.addEventListener('scroll', () => tip.remove(), true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tip.remove(); });
+
+export function tooltip(el, text) {
+  if (!el || !text) return el;
+  el.setAttribute('aria-description', text);
+  el.tabIndex = 0;
+  el.onmouseenter = el.onfocus = () => {
+    const rect = el.getBoundingClientRect();
+    tip.textContent = text;
+    el.append(tip);
+    const x = rect.left + (rect.width - tip.offsetWidth) / 2;
+    tip.style.left = Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8)) + 'px';
+    tip.style.top = (rect.bottom + tip.offsetHeight + 16 > innerHeight
+      ? rect.top - tip.offsetHeight - 8 : rect.bottom + 8) + 'px';
+  };
+  el.onmouseleave = el.onblur = () => { if (tip.parentNode === el) tip.remove(); };
   return el;
 }
 

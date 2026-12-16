@@ -1,4 +1,4 @@
-import { node, note, label, code, button, iconButton, select } from './ui.js';
+import { node, note, label, code, button, iconButton, select, providerNames, providerFolder } from './ui.js';
 import { icon, logo, tone } from './visual.js';
 
 function values(app, machine) {
@@ -39,33 +39,47 @@ export function settings(app) {
   const variant = select('Version', options, view.registered ? view.variant : view.owner, view.registered ? null : choose);
   const machine = node('fieldset', 'card machine');
   const fields = values(app, machine);
-  const selected = () => Array.from(machine.querySelectorAll('input:checked'), el => el.value);
+  const folder = node('input', '');
+  folder.placeholder = 'Folder inside your home folder, e.g. ~/profiles/work';
+  folder.setAttribute('aria-label', 'Provider folder');
+  const tool = select('Tool', Object.entries(providerNames), 'claude');
   const save = button('Save setup', async () => {
-    await api('setup', { variant: variant.value, homes: selected() });
+    const homes = view.homes.filter((p, i) => inputs[i].checked).map(providerFolder);
+    if (folder.value.trim()) homes.push({ home: folder.value.trim(), tool: tool.value });
+    await api('setup', { variant: variant.value, homes });
     app.preview = null;
     await refresh();
+    main.querySelector('.machine')?.scrollIntoView({ block: 'nearest' });
   }, 'primary');
   save.disabled = true;
   machine.append(node('div', 'heading', node('h2', '', icon('computer'), 'This computer'), view.registered && save),
     node('div', 'variant', label('Version', variant),
       note('This determines which layers yours builds on.'),
       !view.registered && note('Developer checkout. Use the checkout set up on this computer to install.')));
-  for (const p of view.homes) {
+  const inputs = view.homes.map(p => {
     const input = node('input', '');
     input.type = 'checkbox';
     input.checked = p.registered;
     input.disabled = !view.registered || !p.found && !p.registered;
-    input.value = p.home;
     input.setAttribute('aria-label', p.home);
-    machine.append(node('label', 'provider', input, logo(p.tool), node('b', '', p.tool),
-      code('~/' + p.instructions), note(!p.found ? 'Missing' : p.registered ? 'In use' : 'Found')));
-  }
+    const initial = !p.found ? 'Missing' : p.custom ? 'Uncheck to remove' : p.registered ? 'In use' : 'Found';
+    const status = note(initial);
+    input.onchange = () => {
+      status.textContent = input.checked === p.registered ? initial : input.checked ? 'Use on save' : 'Remove on save';
+    };
+    machine.append(node('label', 'provider', input, logo(p.tool), node('b', '', providerNames[p.tool]),
+      code('~/' + p.instructions), status));
+    return input;
+  });
   if (!view.homes.length) machine.append(note('No provider folders found.'));
-  const initial = selected().join();
-  machine.onchange = () => {
+  if (view.registered) machine.append(node('div', 'add-folder',
+    label('Add provider folder', tool), folder));
+  machine.oninput = () => {
     if (!view.registered) return;
-    fields.disabled = app.dirty = variant.value !== view.variant || selected().join() !== initial;
+    const changed = inputs.some((input, i) => input.checked !== view.homes[i].registered);
+    fields.disabled = app.dirty = variant.value !== view.variant || changed || !!folder.value.trim();
     save.disabled = !app.dirty;
   };
+  folder.onkeydown = e => { if (e.key === 'Enter') save.click(); };
   main.replaceChildren(node('div', 'scroll', node('div', 'settings-page', node('h1', '', 'Settings'), fields, machine)));
 }
