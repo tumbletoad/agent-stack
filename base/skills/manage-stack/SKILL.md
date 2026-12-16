@@ -9,20 +9,22 @@ description: "Set up, update, customize, or repair the owner's agent stack: the 
 
 ## How it fits together
 
-A stack is one git repository with one folder per layer, such as `base/`, a company's layer, and `personal/`. The higher layer wins, per file, per setting, and per switch. The installed checkout is the `stack` in `~/.agent-stack/machine.json`. Run the commands from there.
+A stack is one git repository with one folder per layer, such as `base/`, a company's layer, and `personal/`. The higher layer wins, per file, per setting, and per switch. The installed checkout is the `checkout` in `~/.agent-stack/machine.json`. Run the commands from there.
 
 | `node app/stack.mjs …` | Does |
 |---|---|
-| `status` | Shows the layers, skills, settings, and what needs attention. Add `--json` for all of it |
-| `update` | Shows what comes in. `--yes` merges and installs it |
+| `status` | Shows the layers, skills, settings, and what needs attention. `--json` gives all of it. `errors` block an install, `checks` only inform |
+| `update` | Commits the owner's pending edits locally and shows what comes in. `--yes` merges and installs it. Nothing is pushed |
 | `apply` | Shows what an install would change. `--yes` does it |
 | `restore` | Undoes the last install |
-| `copy <skill>/<file>` | Copies a file from a lower layer into the owner's layer |
+| `copy <skill>/<file>` | Copies a file from a lower layer into the owner's layer. With only a skill name it takes in a skill from outside the stack |
 | `reviewed <skill>` | Records that the owner's version was compared with the current original |
 | `open` | Opens the page where the owner can look around and edit |
 
 - Edit only in the layers that `status` calls editable. Never edit an installed copy in `~/.agents/skills`.
 - `--yes` follows the owner's approval of what the command showed. A request such as "update my stack" covers an update without conflicts.
+- A conflict is a file the stack did not install, or one that was edited after the install. Look at it first. Then choose per path with `--replace <path>`, or `--append <path>` to keep existing instructions. `--replace-all` accepts every conflict that was shown. Replaced files are backed up.
+- In a repository with several own layers, add `--layer <name>` to `copy` and `reviewed`.
 - After a change, run `status`, then `apply`.
 
 ## Set up
@@ -46,7 +48,7 @@ A stack is one git repository with one folder per layer, such as `base/`, a comp
 ## Update
 
 1. Run `update` and read what comes in. Tell the owner what will be different in daily use, most noticeable first. Skip wording changes.
-2. `status` lists the owner's files whose original changed. For every one, compare three texts: the original at the last review, the original now, and the owner's version.
+2. `status` lists the owner's files whose original changed. For every one, compare three texts: the original at the last review (`git cat-file blob <reviewed hash>`), the original now, and the owner's version.
 
    | Case | Do |
    |---|---|
