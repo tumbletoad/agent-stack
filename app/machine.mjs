@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { atomic, inside, json, mkdir, read, stat } from './files.mjs';
+import { atomic, inside, json, mkdir, read, slash, stat } from './files.mjs';
 import { git } from './git.mjs';
 import { layers, resolveStack, top } from './layers.mjs';
 import { load, locked, state } from './transaction.mjs';
@@ -8,7 +8,7 @@ import { load, locked, state } from './transaction.mjs';
 const tools = {
   claude: ['CLAUDE.md', 'skills'],
   codex: ['AGENTS.md', 'skills'],
-  gemini: ['AGENTS.md', 'config/skills'],
+  antigravity: ['AGENTS.md', 'config/skills'],
   cursor: ['rules/agent-stack.mdc', 'skills'],
   grok: ['rules/agent-stack.md', 'skills'],
 };
@@ -27,19 +27,45 @@ function cursorRule(home, name, fallback) {
   return rules.length ? 'rules/' + rules[0].name : fallback;
 }
 
+function provider(home, entry) {
+  const folder = typeof entry === 'string' ? entry : entry?.home;
+  if (typeof folder !== 'string' || !folder.trim()) throw Error('Enter a provider folder.');
+  const name = slash(path.relative(home, path.resolve(home, folder.replace(/^~[\\/]/, ''))));
+  if (!name || name === '..' || name.startsWith('../') || path.isAbsolute(name)) {
+    throw Error('Choose a folder inside your home folder.');
+  }
+  if (/^\.agent(s|-stack)(\/|$)/i.test(name)) throw Error('Choose a folder outside the shared skills and stack data.');
+  const dir = inside(home, name);
+  const info = stat(dir);
+  if (info && !info.isDirectory()) throw Error('Expected a folder: ~/' + name);
+  const found = !!info;
+  const known = providerHome.exec(name)?.[1].toLowerCase();
+  const tool = known === 'gemini' ? 'antigravity' : known ?? entry.tool;
+  if (typeof tool !== 'string' || !Object.hasOwn(tools, tool)) {
+    throw Error('Choose a tool for ' + name + ' (for example, --home claude=' + name + ').');
+  }
+  if (known && entry.tool && tool !== entry.tool) throw Error(name + ' belongs to ' + tool + '.');
+  const [defaultFile, skills] = tools[tool];
+  const instructions = found && tool === 'cursor' ? cursorRule(home, name, defaultFile) : defaultFile;
+  return { home: name, tool, found, custom: !known,
+    instructions: name + '/' + instructions, skills: name + '/' + skills };
+}
+
 export function providers(home, registered = []) {
-  const found = fs.readdirSync(home, { withFileTypes: true })
-    .filter(d => d.isDirectory() && providerHome.test(d.name))
-    .map(d => d.name);
-  return [...new Set([...registered, ...found])].map(name => {
-    if (!providerHome.test(name)) throw Error('Invalid provider home: ' + name);
-    const tool = name.slice(1).split('-')[0].toLowerCase();
-    const [defaultFile, skills] = tools[tool];
-    const instructions = tool === 'cursor' ? cursorRule(home, name, defaultFile) : defaultFile;
-    return { home: name, tool: tool === 'gemini' ? 'antigravity' : tool,
-      found: found.includes(name), registered: registered.includes(name),
-      instructions: name + '/' + instructions, skills: name + '/' + skills };
-  });
+  const result = new Map();
+  const key = name => process.platform === 'win32' ? name.toLowerCase() : name;
+  for (const entry of registered) {
+    const p = provider(home, entry);
+    const previous = result.get(key(p.home));
+    if (previous && previous.tool !== p.tool) throw Error('Choose one tool for ' + p.home + '.');
+    result.set(key(p.home), { ...p, registered: true });
+  }
+  for (const d of fs.readdirSync(home, { withFileTypes: true })) {
+    if (d.isDirectory() && providerHome.test(d.name) && !result.has(key(d.name))) {
+      result.set(key(d.name), { ...provider(home, d.name), registered: false });
+    }
+  }
+  return [...result.values()];
 }
 
 export function machineFor(root, home) {
@@ -55,9 +81,11 @@ export function setup(root, home, { variant, homes } = {}) {
     variant ??= current?.variant ?? (personal ? all.get('personal').on : top(all));
     if (!variant || variant === 'personal' || !all.has(variant)) throw Error('Unknown variant: ' + variant);
     const selected = homes ?? current?.homes ?? providers(home).map(p => p.home);
-    const missing = providers(home, selected).find(p => !p.found);
-    if (missing) throw Error('Missing provider home: ' + missing.home);
-    const machine = { checkout: root, variant, homes: [...new Set(selected)], skills: current?.skills ?? {} };
+    const active = providers(home, selected).filter(p => p.registered);
+    const missing = active.find(p => !p.found);
+    if (missing) throw Error('Folder does not exist: ~/' + missing.home);
+    const selectedHomes = active.map(({ home, tool, custom }) => custom ? { home, tool } : home);
+    const machine = { checkout: root, variant, homes: selectedHomes, skills: current?.skills ?? {} };
     resolveStack(root, machine);
     if (!personal) {
       const dir = inside(root, 'personal');

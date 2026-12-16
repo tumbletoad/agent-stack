@@ -54,7 +54,11 @@ try {
     const result = change(root, home, command, positionals[0], values);
     console.log(command, result);
   } else if (command === 'setup') {
-    console.log(json(setup(root, home, { variant: values.variant, homes: values.home })));
+    const homes = values.home?.map(value => {
+      const split = value.indexOf('=');
+      return split < 0 ? value : { tool: value.slice(0, split), home: value.slice(split + 1) };
+    });
+    console.log(json(setup(root, home, { variant: values.variant, homes })));
   } else if (command === 'restore') console.log('Restored', restore(home));
   else if (command === 'open') {
     const { open } = await import('./server.mjs');
