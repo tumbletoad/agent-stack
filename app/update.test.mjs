@@ -127,7 +127,7 @@ test('second machine keeps its own remote, fast forwards and merges divergence w
   cli(0, 'update', '--yes');
   assert.equal(git('rev-parse', 'HEAD'), remote);
   put('personal/local', 'mine');
-  assert.equal(status().layers.find(l => l.name === 'personal').uncommitted, 1);
+  assert.deepEqual(status().layers.find(l => l.name === 'personal').uncommitted, ['local']);
   advance('Other branch', { 'personal/more': 'remote' });
   cli(0, 'update');
   assert.equal(status().layers.find(l => l.name === 'personal').unpushed, 1);

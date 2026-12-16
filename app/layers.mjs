@@ -100,7 +100,7 @@ export function stackIndex(root, machine = {}, checkout = root, proposed) {
   const owner = names.at(-1);
   const view = {
     layers: [...new Set([...names, ...all.keys()])].map(name => ({
-      uncommitted: 0, unpushed: null,
+      uncommitted: [], unpushed: null,
       name, on: all.get(name).on, from: all.get(name).from, active: names.includes(name), editable: names.indexOf(name) >= boundary,
     })),
     settings: {}, skills: [], checks: [], errors: [], guides: [], variant: all.get('personal')?.on ?? owner, owner,

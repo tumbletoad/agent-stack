@@ -25,10 +25,7 @@ export function original(root, hash) {
 }
 
 export function counts(root, view) {
-  if (!stat(root + '/.git')) {
-    for (const layer of view.layers) layer.uncommitted = [];
-    return;
-  }
+  if (!stat(root + '/.git')) return;
   const changed = git(root, 'status', '--porcelain', '-z', '--no-renames', '-uall').split('\0');
   const branch = git(root, 'branch', '--show-current');
   const upstream = branch && git(root, 'for-each-ref', '--format=%(upstream)', 'refs/heads/' + branch);
