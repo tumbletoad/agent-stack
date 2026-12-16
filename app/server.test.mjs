@@ -59,6 +59,9 @@ test('read and save only known versions, reject stale writes and preserve raw te
   put(path, 'from IDE\n');
   await assert.rejects(api('save', { ...args, revision: saved.revision, text: 'mine' }), /changed on disk/);
   assert.equal(get(path), 'from IDE\n');
+  const disk = await api('read', args);
+  await api('save', { ...args, revision: disk.revision, text: disk.text + 'mine' });
+  assert.equal(get(path), 'from IDE\nmine');
   put(path, Buffer.from([255, 0, 1]));
   const binary = await api('read', args);
   assert.equal(binary.text, null);
@@ -91,17 +94,40 @@ test('settings reset, switches, copy and review share the command state', async 
   const view = await api('status');
   assert.equal(view.settings.count.value, 3);
   assert.equal(view.skills[0].enabled, false);
+  await api('switch', { key: 'example', value: 'on', previous: view.skills[0].rule });
+  assert.equal(JSON.parse(get('personal/layer.json')).skills, undefined);
   const file = { skill: 'example', layer: 'personal', file: 'SKILL.md' };
   await api('copy', { ...file, source: 'base' });
   const old = get('base/skills/example/SKILL.md');
   put('base/skills/example/SKILL.md', 'new');
   const { overrides } = (await api('status')).skills[0];
+  assert.equal((await api('read', { ...file, layer: 'base' })).text, 'new');
   assert.equal((await api('read', { ...file, reviewed: true })).text, old);
   const review = { skill: 'example', layer: 'personal', overrides };
   put('base/skills/example/SKILL.md', 'newer');
   await assert.rejects(api('reviewed', review), /changed/);
   await api('reviewed', { ...review, overrides: (await api('status')).skills[0].overrides });
   assert.deepEqual((await api('status')).skills[0].overrides, []);
+});
+
+test('switches select a whole version and remove choices already supplied below', async t => {
+  const { api, skill, put, layer, get } = await page(t);
+  skill('example', 'my version', 'personal');
+  put('personal/skills/example/extra', 'mine');
+  layer('base', { skills: { example: 'base' } });
+  const row = async () => (await api('status')).skills[0];
+  const choose = async value => api('switch', { key: 'example', value, previous: (await row()).rule });
+  await choose('on');
+  assert.equal((await row()).layer, 'personal');
+  await assert.rejects(choose('missing'), /Invalid/);
+  await choose('off');
+  await choose('base');
+  const pinned = await row();
+  assert.equal(pinned.layer, 'base');
+  assert.equal(pinned.files.find(f => f.path === 'extra').layer, null);
+  assert.equal(JSON.parse(get('personal/layer.json')).skills, undefined);
+  await choose('personal');
+  assert.equal((await row()).rule.value, 'personal');
 });
 
 test('a developer can select a branch and recover after fixing invalid JSON but cannot install', async t => {
