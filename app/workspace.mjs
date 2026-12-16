@@ -15,7 +15,7 @@ function document(file, bytes) {
 
 // Git knows about ignores and tracked exceptions. Directory entries exclude
 // deleted files and links, even when the index still lists their old contents.
-function tree(root, layers, only, legacy = false) {
+function tree(root, layers, only) {
   const active = layers.filter(l => l.active && l.name.toLowerCase() !== '.git');
   const visible = stat(path.join(root, '.git')) && new Set(git(root, '--literal-pathspecs', 'ls-files',
     '-z', '--cached', '--others', '--exclude-standard', '--', ...active.map(l => l.name + '/')).split('\0'));
@@ -34,7 +34,7 @@ function tree(root, layers, only, legacy = false) {
         if (item.name.toLowerCase() === '.git') continue;
         if (visible && !visible.has(layer + '/' + key + (item.isDirectory() ? '/' : ''))) continue;
         if (item.isDirectory() && (!only || only.startsWith(key + '/'))) walk(key + '/');
-        if (item.isFile() && (!only || only === key) && (legacy || /\.(md|json|txt)$/i.test(key))) {
+        if (item.isFile() && (!only || only === key) && /\.(md|json|txt)$/i.test(key)) {
           try { parts(key); } catch { continue; }
           files.push(key);
         }
@@ -50,34 +50,20 @@ export function files(root, home, { variant }) {
   return { layers: tree(root, layers), outside };
 }
 
-function legacyPath(stack, { layer, skill, file }) {
-  if (skill == null) {
-    if (file !== 'guide.md' || !stack.guides.includes(layer)) throw Error('Unknown guide');
-    return file;
-  }
-  if (parts(skill).length !== 1 || !stack.files.get(skill + '/' + file)?.some(v => v.layer === layer)) {
-    throw Error('Unknown skill file');
-  }
-  return 'skills/' + skill + '/' + file;
-}
-
-function locate(stack, request) {
-  const { layer } = request;
-  const legacy = !Object.hasOwn(request, 'path');
-  const file = legacy ? legacyPath(stack, request) : request.path;
+function locate(stack, { layer, path: file }) {
   parts(file);
-  const layers = tree(stack.root, stack.view.layers, file, legacy).filter(l => l.files.length).map(l => l.layer);
+  const layers = tree(stack.root, stack.view.layers, file).filter(l => l.files.length).map(l => l.layer);
   if (!layers.includes(layer)) throw Error('Unknown layer file');
   const reviewed = file.startsWith('skills/') && stack.all.get(layer).reviewed?.[file.slice(7)];
   return { target: inside(stack.root, layer + '/' + file), layers, reviewed: reviewed || null };
 }
 
 export function readFile(root, home, request) {
-  const { skill, file = 'SKILL.md', variant, outside, reviewed } = request;
+  const { skill, variant, outside, reviewed } = request;
   if (outside) {
     const item = fileInventory(root, home, variant).outside.find(s => s.path === outside && s.name === skill);
-    if (!item || file !== 'SKILL.md') throw Error('Unknown outside skill');
-    const target = path.join(outsideFolder(home, outside), file);
+    if (!item || request.file || request.path || reviewed) throw Error('Unknown outside skill');
+    const target = path.join(outsideFolder(home, outside), 'SKILL.md');
     return { ...document(target, fs.readFileSync(target)), layers: [], reviewed: null };
   }
   const stack = stackIndex(root, machineFor(root, home) ?? { variant });
@@ -103,7 +89,7 @@ export function saveFile(root, home, request) {
     const eol = current.text.match(/\r\n|\r|\n/)?.[0] ?? '\n';
     const bytes = Buffer.from(text.replace(/\r\n|\r|\n/g, eol));
     if (digest(bytes) !== revision) {
-      if (request.path?.toLowerCase() === 'layer.json') {
+      if (request.path.toLowerCase() === 'layer.json') {
         resolveStack(root, machine, root, { layer, text: bytes.toString() });
       }
       atomic(target, bytes, revision);

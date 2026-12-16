@@ -1,164 +1,330 @@
-import { node, bar, note, label, code, button, select } from './ui.js';
+import { node, note, code, button, select, iconButton, menu } from './ui.js';
+import { icon, tone } from './visual.js';
 import { switchSkill } from './skills.js';
-import { diff } from './diff.js';
+import { diff, corresponding } from './diff.js';
+import { tree } from './tree.js';
 
-export function originalLayer(row, path, layer) {
-  const sources = row?.files.find(f => f.path === path)?.layers ?? [];
-  return sources[sources.indexOf(layer) - 1];
+let last;
+const lf = text => text.replace(/\r\n?/g, '\n');
+
+export async function load({ api }, view, route) {
+  const inventory = await api('files');
+  if (!route.path && !route.outside) {
+    const groups = inventory.layers.toReversed().filter(g => g.files.length);
+    const first = groups.find(g => g.editable) ?? groups[0];
+    const exists = last?.outside ? inventory.outside.some(s => s.path === last.outside)
+      : groups.some(g => g.layer === last?.layer && g.files.includes(last.path));
+    if (exists) route = last;
+    else if (first) route = { page: 'Editor', layer: first.layer, path: first.files[0] };
+    else return { inventory, route, revision: JSON.stringify(inventory) };
+  }
+  // The editable pane always comes first, even when comparing from a locked layer.
+  if (route.compare === view.owner && !inventory.layers.find(g => g.layer === route.layer)?.editable &&
+    inventory.layers.some(g => g.layer === view.owner && g.files.includes(route.path))) {
+    route = { ...route, layer: view.owner, compare: route.layer };
+  }
+  const { layer, path } = route;
+  const detail = await api('read', route);
+  const versions = new Map([[layer, detail]]);
+  const alternatives = detail.layers.filter(name => layer !== name);
+  if (detail.reviewed) alternatives.push('/reviewed');
+  if (!detail.binary) await Promise.all(alternatives.map(async name => {
+    const request = name === '/reviewed' ? { layer, path, reviewed: true } : { layer: name, path };
+    try { versions.set(name, await api('read', request)); }
+    catch (error) { versions.set(name, { error: error.message }); }
+  }));
+  return {
+    inventory, route, detail, versions,
+    get revision() {
+      return JSON.stringify([inventory, ...[layer, ...alternatives].map(name => versions.get(name)?.revision)]);
+    },
+  };
+}
+
+export function changed(app, file) {
+  if (file.detail.revision !== app.file.detail.revision) app.file.showDisk(file.detail);
+  else app.warn('Other files changed on disk. Save your edits and reload to see the latest versions.');
 }
 
 function links({ view, go, openSkill }, title, names) {
   if (!names?.length) return [];
   return [note(title), ...names.map(name => {
-    const guide = view.guides.find(layer => name === layer + '/guide.md');
-    if (guide) return button(guide, () => go({ page: 'Stack', layer: guide, file: 'guide.md' }), 'link');
+    const layer = view.guides.find(layer => name === layer + '/guide.md');
+    if (layer) return button(layer, () => go({ page: 'Editor', layer, path: 'guide.md' }), 'link');
     return view.skills.some(s => s.name === name) ? button(name, () => openSkill(name), 'link') : code(name);
   })];
 }
 
-export function editor(app) {
-  const { detail, other, source } = app.file;
-  const { main, route, view, go, openSkill, api, refresh, discard, warn, navigation } = app;
-  const { page, skill, layer, file, outside, compare } = route;
-  const row = view.skills.find(s => s.name === skill);
-  const versions = row?.files.find(f => f.path === file);
-  const layers = skill ? versions?.layers : view.guides;
-  const editable = !outside && view.layers.some(l => l.name === layer && l.editable);
-  const controls = bar(button('‹ ' + page, () => go({ page }), 'link'), node('strong', '', skill ?? 'Guide'));
-  if (row) controls.append(
-    label('Use', select('Use version', [['on', 'Highest layer'], ...row.versions, ['off', 'Off']],
-      row.rule.value, value => discard() && switchSkill(app, skill, value))),
-    select('File', row.files.map(f => f.path), file, name => {
-      const same = row.files.find(f => f.path === name).layers.includes(layer);
-      return openSkill(skill, name, same ? layer : undefined);
-    }));
-  if (outside) {
-    const copies = view.outside.filter(s => s.name === skill).map(s => s.path);
-    controls.append(copies.length > 1 ? select('Outside copy', copies, outside, path => openSkill(skill, file, null, path)) : note('Outside'));
-  }
-  else controls.append(label('View', select('View layer', layers, layer, name => go({ page, skill, layer: name, file }))));
-  const alternatives = layers?.filter(l => l !== layer) ?? [];
-  if (versions?.reviewed[layer]) alternatives.push(['/reviewed', 'Last reviewed original']);
-  if (versions?.reviewed[layer] && layers.indexOf(layer) > 0) alternatives.push(['/changes', 'Changes to original']);
-  if (alternatives.length && !detail.binary) {
-    controls.append(label('Compare with', select('Compare with', [['', 'None'], ...alternatives], compare ?? '',
-      value => go({ ...route, compare: value }))));
-  }
-  const access = note(!editable ? 'Read-only' : other ? 'Comparison · read-only' : detail.binary ? 'Binary' : 'Editable');
-  controls.append(access);
-  const paths = node('div', 'paths', code(detail.path), other && code(other.path));
-  main.replaceChildren(controls, paths);
-  if (row?.overrides.length) {
-    const changes = row.overrides.filter(o => o.layer === layer);
-    const review = button('Mark as reviewed', async () => {
-      if (!discard()) return;
-      if (changes.length > 1 && !confirm('Mark all ' + changes.length + ' changed originals in ' + skill + ' as reviewed?')) return;
-      await api('reviewed', { skill, layer, overrides: row.overrides });
-      await refresh({ page, skill, layer, file });
-    });
-    main.append(bar(node('span', 'Review', 'Original changed'), row.overrides.map(o => {
-      const action = !o.reviewed ? 'Compare new original' : !o.original ? 'Original removed' : 'See changes';
-      const compare = !o.reviewed ? originalLayer(row, o.path, o.layer) : !o.original ? '/reviewed' : '/changes';
-      return button(action + ' · ' + o.layer + '/' + o.path,
-        () => go({ page, skill, layer: o.layer, file: o.path, compare }), 'link');
-    }), changes.length > 0 && review));
-  }
-  if (skill) {
-    const current = view.layers.findIndex(l => l.name === layer);
-    const targets = view.layers.filter((l, i) => i > current && l.editable && !versions?.layers.includes(l.name));
-    if (targets.length) {
-      const dest = select('Copy destination', targets.map(l => l.name), targets.at(-1).name);
-      if (targets.length > 1) controls.append(dest);
-      controls.append(button('Copy to my layer', async () => {
-        if (!discard()) return;
-        await api('copy', { skill, layer: dest.value, source: outside || layer, file: outside ? undefined : file });
-        await refresh({ page, skill, layer: dest.value, file });
-      }, 'primary'));
-    } else if (!editable) controls.append(button('Open my copy', () => openSkill(skill, file, view.owner)));
-  }
-  if (detail.binary || other?.binary) {
-    main.append(bar('Binary file', note(detail.size + ' bytes')));
-  } else if (other) {
-    main.append(comparison(detail.text, other.text, compare === '/changes' ? 'Current original · ' + source : layer,
-      compare.startsWith('/') ? 'Last reviewed original' : compare));
-  } else {
-    const editor = node('textarea', '');
-    editor.setAttribute('aria-label', 'File text');
-    editor.readOnly = !editable;
-    editor.spellcheck = false;
-    editor.value = detail.text;
-    main.append(editor);
-    if (editable) {
-      let saved = editor.value, revision = detail.revision, conflict;
-      const save = button('Save', async () => {
-        if (save.disabled || !editor.isConnected) return;
-        const text = editor.value;
-        const result = await api('save', { skill, layer, file, revision, text }).catch(async error => {
-          const disk = await api('read', { skill, layer, file });
-          if (disk.revision === revision) throw error;
-          editor.showDisk(disk);
-        });
-        if (!result) return;
-        revision = main.dataset.revision = result.revision;
-        saved = text;
-        warn('');
-        editor.oninput();
-        const latest = await api('status');
-        if (!latest.layers) throw Error(latest.errors.join('\n'));
-        app.view = latest;
-        navigation();
-      }, 'primary');
-      save.disabled = true;
-      editor.oninput = () => {
-        app.dirty = !!conflict || editor.value !== saved;
-        save.disabled = !!conflict || !app.dirty;
-        access.textContent = app.dirty ? 'Unsaved' : 'Editable';
-      };
-      editor.showDisk = disk => {
-        if (disk.binary) return warn('File is now binary. Copy your draft before reloading.');
-        warn('File changed on disk. Bring any changes you want to keep into your draft before saving.');
-        conflict?.remove();
-        conflict = button('Continue editing', () => {
-          saved = disk.text.replace(/\r\n?/g, '\n');
-          revision = main.dataset.revision = disk.revision;
-          conflict.remove();
-          conflict = null;
-          box.replaceWith(editor);
-          editor.oninput();
-          editor.focus();
-          warn('');
-        });
-        const box = main.querySelector('.compare') ?? node('div', 'compare');
-        if (!box.isConnected) editor.replaceWith(box);
-        box.replaceChildren(pane('Your draft', editor), pane('On disk', node('pre', '', disk.text)));
-        controls.append(conflict);
-        editor.oninput();
-      };
-      editor.onkeydown = event => {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-          event.preventDefault();
-          save.click();
-        }
-      };
-      controls.append(save);
-    }
-  }
-  controls.append(button('Reload', () => go(route)));
-  const refs = [...links(app, 'Used by', row?.usedBy), ...links(app, 'Depends on', row?.dependsOn)];
-  if (refs.length) main.append(node('div', 'bar refs', refs));
+function review(app, row, layer) {
+  const changes = row.overrides.filter(o => o.layer === layer);
+  return node('div', 'review', icon('warning'), 'Original changed', row.overrides.map(o => {
+    const action = !o.reviewed ? 'Compare new original' : !o.original ? 'Original removed' : 'See what changed';
+    const sources = row.files.find(f => f.path === o.path).layers;
+    const compare = !o.reviewed ? sources[sources.indexOf(o.layer) - 1] : !o.original ? '/reviewed' : '/changes';
+    return button(action + (o.layer !== layer || row.overrides.length > 1 ? ' · ' + o.layer + '/' + o.path : ''),
+      () => app.go({ page: 'Editor', layer: o.layer, path: 'skills/' + row.name + '/' + o.path, compare }), 'link');
+  }), changes.length > 0 && button('Mark as reviewed', async () => {
+    if (!app.discard()) return;
+    if (changes.length > 1 && !confirm('Mark all ' + changes.length + ' changed originals in ' + row.name + ' as reviewed?')) return;
+    await app.api('reviewed', { skill: row.name, layer, overrides: row.overrides });
+    await app.refresh({ ...app.route, compare: '' });
+  }));
 }
 
-const pane = (title, body = node('pre', '')) => node('section', '', node('strong', '', title), body);
+function copyTo(app, controls, skill, file, editable) {
+  const { layer, outside } = app.route;
+  const { layers } = app.file.detail;
+  const groups = app.file.inventory.layers;
+  const targets = groups.slice(groups.findIndex(g => g.layer === layer) + 1)
+    .filter(g => g.editable && !layers.includes(g.layer)).map(g => g.layer);
+  if (!targets.length || outside && app.view.skills.some(s => s.name === skill)) return;
+  const dest = select('Copy destination', targets, targets.at(-1));
+  if (targets.length > 1) controls.append(dest);
+  const copy = iconButton('copy', 'Copy to my layer', async () => {
+    if (!app.discard()) return;
+    await app.api('copy', { skill, layer: dest.value, source: outside || layer, file });
+    await app.refresh({ page: 'Editor', layer: dest.value, path: 'skills/' + skill + '/' + (file ?? 'SKILL.md') });
+  }, editable ? '' : 'primary');
+  if (!editable) copy.append('Copy to my layer');
+  controls.append(copy);
+}
 
-// Build a span per changed run, not per character or per line.
-function comparison(left, right, name, against) {
-  const first = pane(name), second = pane(against);
-  const a = first.lastChild, b = second.lastChild;
-  for (const run of diff(left, right)) {
-    a.append(run.changed ? node('span', 'added', run.left) : run.left);
-    b.append(run.changed ? node('span', 'removed', run.right) : run.right);
+function pane(text, readonly, label) {
+  const input = node('textarea', '');
+  input.setAttribute('aria-label', label);
+  input.spellcheck = false;
+  input.wrap = 'off';
+  input.readOnly = readonly;
+  input.value = text;
+  const title = node('div', 'pane-title'), bands = node('div', 'bands'), numbers = node('pre', 'numbers');
+  const backdrop = node('div', 'backdrop', bands, numbers);
+  backdrop.setAttribute('aria-hidden', true);
+  const el = node('section', 'pane', title, node('div', 'sheet', backdrop, input));
+  let count;
+  function paint(chunks, reverse) {
+    const n = input.value.split('\n').length;
+    if (n !== count) numbers.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
+    count = n;
+    bands.replaceChildren(...chunks.map(chunk => {
+      const band = node('div', reverse ? 'removed' : 'added');
+      band.style.top = (reverse ? chunk.right : chunk.left) + 'lh';
+      band.style.height = (reverse ? chunk.removed : chunk.added) + 'lh';
+      return band;
+    }));
+    scroll();
   }
-  a.onscroll = () => { b.scrollTop = a.scrollTop; };
-  b.onscroll = () => { a.scrollTop = b.scrollTop; };
-  return node('div', 'compare', first, second);
+  function scroll() { backdrop.style.transform = 'translateY(' + -input.scrollTop + 'px)'; }
+  return { el, title, input, paint, scroll };
+}
+
+function sync(a, b, chunks, reverse) {
+  let expected;
+  a.input.onscroll = () => {
+    a.scroll();
+    if (a.input.scrollTop === expected) return;
+    if (b) {
+      const height = parseFloat(getComputedStyle(a.input).lineHeight);
+      const middle = a.input.clientHeight / 2;
+      const line = (a.input.scrollTop + middle) / height;
+      b.move(corresponding(chunks, line, reverse) * height - middle);
+    }
+  };
+  a.move = top => {
+    a.input.scrollTop = top;
+    expected = a.input.scrollTop;
+    a.scroll();
+  };
+}
+
+function totals({ added, removed }) {
+  return added || removed ? node('span', 'totals', node('span', 'plus', '+' + added), ' ',
+    node('span', 'minus', '−' + removed)) : note('same');
+}
+
+export function editor(app) {
+  const { main, view, file, go, api, warn } = app;
+  const { route, detail, versions } = file;
+  const { path, layer, outside } = route;
+  app.route = route;
+  const page = node('div', 'editor-page');
+  const show = tree(app, page);
+  const controls = node('div', 'tools', show);
+  const panel = node('div', 'document', controls);
+  page.append(panel);
+  main.replaceChildren(page);
+  if (!detail) return controls.append(note('Choose a file'));
+  last = route;
+  const [, name, relative] = path?.match(/^skills\/([^/]+)\/(.+)$/) ?? [];
+  const row = view.skills.find(s => s.name === name);
+  const skill = row?.name ?? route.skill;
+  const editable = file.inventory.layers.some(g => g.layer === layer && g.editable);
+  const filename = path?.split('/').at(-1) ?? 'SKILL.md';
+  const heading = node('strong', '', !editable && icon('lock'), skill && filename === 'SKILL.md' ? skill : filename);
+  const info = node('div', 'file-name', heading, note(outside || path));
+  info.title = detail.path;
+  controls.append(info);
+  if (row) {
+    const use = select('Use version', [['on', 'Use highest layer'], ...row.versions.map(v => [v, 'Use ' + v]), ['off', 'Off']],
+      row.rule.value, value => app.discard() && switchSkill(app, name, value));
+    use.title = 'Use this version of ' + name;
+    controls.append(use);
+  }
+  const tabs = node('div', 'versions');
+  for (const version of detail.layers.toReversed()) {
+    const tab = button(version, () => go({ page: 'Editor', path, layer: version }), 'tone-' + tone(view, version));
+    tab.setAttribute('aria-pressed', version === layer);
+    tab.title = 'View ' + version;
+    tabs.append(tab);
+  }
+  if (tabs.childElementCount) controls.append(tabs);
+  const reload = iconButton('reload', 'Reload from disk', () => go(app.route));
+  if (row?.overrides.length) panel.append(review(app, row, layer));
+  if (detail.binary) {
+    controls.append(reload);
+    if (skill) copyTo(app, controls, skill, relative, editable);
+    return panel.append(node('div', 'binary', 'Binary file · ' + detail.size + ' bytes'));
+  }
+
+  const source = detail.layers[detail.layers.indexOf(layer) - 1];
+  const options = [];
+  function option(value, title, left, right) {
+    const a = versions.get(left), b = versions.get(right);
+    if (a?.text == null || b?.text == null) return;
+    options.push({ value, title, left, right, count: node('span', 'stat') });
+  }
+  for (const other of detail.layers) {
+    if (other === layer) continue;
+    if (!editable && other === view.owner) option(other, other, other, layer);
+    else option(other, other, layer, other);
+  }
+  option('/reviewed', 'Last reviewed original', layer, '/reviewed');
+  if (source) option('/changes', 'Changes to original', source, '/reviewed');
+  let active = options.find(o => o.value === route.compare);
+  const changes = active?.value === '/changes';
+  const left = pane(changes ? versions.get(source).text : detail.text, !editable || changes, 'File text');
+  const input = left.input;
+  const area = node('div', 'panes', left.el);
+  const picker = menu('Compare with', [{ value: '', content: [icon('compare'), active ? 'Stop comparing' : 'Compare'] },
+    ...options.map(o => ({ value: o.value, content: [icon('compare'), node('span', '', o.title), ' ', o.count] }))],
+    active?.value ?? '', value => {
+      const next = options.find(o => o.value === value);
+      if (changes || value === '/changes' || next?.left === view.owner && !editable) {
+        picker.value = active?.value ?? '';
+        return go({ ...route, compare: value });
+      }
+      active = next;
+      route.compare = value;
+      picker.options[0].lastChild.textContent = active ? 'Stop comparing' : 'Compare';
+      picker.selectedIndex = -1;
+      picker.value = value;
+      compare();
+    });
+  if (options.length) controls.append(picker);
+  controls.append(reload);
+  if (skill) copyTo(app, controls, skill, relative, editable);
+  const save = button([icon('save'), 'Save'], saveFile, 'primary');
+  save.title = 'Save file (Ctrl+S)';
+  if (!input.readOnly) controls.append(save);
+  panel.append(area);
+  const refs = [...links(app, 'Used by', row?.usedBy), ...links(app, 'Depends on', row?.dependsOn)];
+  if (refs.length) panel.append(node('div', 'refs', refs));
+  const failed = [...versions.values()].find(v => v.error);
+  if (failed) warn('Comparison unavailable. ' + failed.error);
+
+  let saved = input.value, conflict, right, frame;
+  function paint() {
+    const text = key => key === layer && !changes ? input.value : versions.get(key).text;
+    for (const o of options) {
+      if (!o.result || !input.readOnly && o.left === layer) {
+        o.result = diff(text(o.left), text(o.right));
+        o.count.replaceChildren(totals(o.result));
+      }
+    }
+    const result = conflict && !conflict.binary ? diff(input.value, conflict.text) : active?.result;
+    const chunks = result?.chunks ?? [];
+    left.paint(chunks, false);
+    sync(left, right, chunks, false);
+    if (right) {
+      right.paint(chunks, true);
+      sync(right, left, chunks, true);
+      left.title.replaceChildren(icon(input.readOnly ? 'lock' : 'edit'),
+        conflict ? 'Your draft' : changes ? 'Current original · ' + source : layer,
+        node('span', 'plus', '+' + result.added));
+      right.title.replaceChildren(icon('lock'), conflict ? 'On disk' :
+        active.right === '/reviewed' ? 'Last reviewed original' : active.right,
+        node('span', 'minus', '−' + result.removed));
+      left.input.onscroll();
+    } else left.title.replaceChildren();
+  }
+  function compare() {
+    right?.el.remove();
+    right = null;
+    if (active || conflict) {
+      right = pane(conflict?.text ?? versions.get(active.right).text, true, 'Comparison text');
+      area.append(right.el);
+    }
+    paint();
+  }
+
+  function dirty() {
+    app.dirty = !!conflict || input.value !== saved;
+    save.disabled = !!conflict || !app.dirty;
+    heading.classList.toggle('unsaved', app.dirty);
+  }
+  async function saveFile() {
+    if (!input.isConnected || save.disabled) return;
+    const text = input.value;
+    let result;
+    try {
+      result = await api('save', { layer, path, text, revision: detail.revision });
+    } catch (error) {
+      const disk = await api('read', { layer, path });
+      if (disk.revision === detail.revision) throw error;
+      return file.showDisk(disk);
+    }
+    saved = text;
+    Object.assign(detail, result);
+    dirty();
+    warn('');
+    const latest = await api('status');
+    if (!latest.layers) throw Error(latest.errors.join('\n'));
+    app.view = latest;
+    app.navigation();
+  }
+  const resume = button('Continue editing', () => {
+    saved = lf(conflict.text);
+    Object.assign(detail, conflict);
+    conflict = null;
+    resume.remove();
+    picker.disabled = false;
+    compare();
+    dirty();
+    input.focus();
+    warn('');
+  });
+  file.showDisk = disk => {
+    conflict = disk;
+    picker.disabled = true;
+    dirty();
+    if (disk.binary) {
+      resume.remove();
+      return warn('File is now binary. Copy your draft before reloading.');
+    }
+    warn('File changed on disk. Bring any changes you want to keep into your draft before saving.');
+    controls.append(resume);
+    compare();
+  };
+  input.oninput = () => {
+    dirty();
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(paint);
+  };
+  page.onkeydown = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      if (!input.readOnly) save.click();
+    }
+  };
+  dirty();
+  compare();
 }

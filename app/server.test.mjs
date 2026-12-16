@@ -47,12 +47,13 @@ test('loopback serves only page assets and requires a same-origin token for ever
 
 test('read and save only known versions, reject stale writes and preserve raw text and executable mode', async t => {
   const { api, put, at, get, has } = await page(t);
-  const args = { layer: 'personal', skill: 'example', file: 'script' };
-  const path = 'personal/skills/example/script';
+  const args = { layer: 'personal', path: 'skills/example/script.txt' };
+  const path = 'personal/skills/example/script.txt';
   const text = 'a'.repeat(300000) + '\r\nlast';
   put(path, text);
   fs.chmodSync(at(path), 0o755);
   const { revision } = await api('read', args);
+  await assert.rejects(api('save', { layer: 'personal', skill: 'example', file: 'script.txt', revision, text: 'old request' }));
   const saved = await api('save', { ...args, revision, text: text.replace('\r\n', '\nnext\n') });
   assert.equal(get(path), text.replace('last', 'next\r\nlast'));
   if (process.platform !== 'win32') assert.equal(fs.statSync(at(path)).mode & 0o777, 0o755);
@@ -67,13 +68,13 @@ test('read and save only known versions, reject stale writes and preserve raw te
   assert.equal(binary.text, null);
   await assert.rejects(api('save', { ...args, revision: binary.revision, text: 'oops' }), /editable/);
   assert.ok(!has('../.agents'));
-  const base = { ...args, layer: 'base', file: 'SKILL.md' };
+  const base = { layer: 'base', path: 'skills/example/SKILL.md' };
   await assert.rejects(api('save', { ...base, revision: (await api('read', base)).revision, text: 'x' }), /editable/);
-  for (const arg of [{ ...args, layer: '..' }, { ...args, file: at(path) }, { ...args, skill: 'example/..' },
-    { ...args, file: '../../layer.json' }, { layer: 'personal', file: 'layer.json' }, { ...args, outside: path }]) {
+  for (const arg of [{ ...args, layer: '..' }, { ...args, path: at(path) }, { ...args, path: '../../layer.json' },
+    { layer: 'base', skill: 'example', file: 'SKILL.md' }, { layer: 'personal', file: 'guide.md' }, { ...args, outside: path }]) {
     await assert.rejects(api('read', arg));
   }
-  const guide = { layer: 'personal', file: 'guide.md' };
+  const guide = { layer: 'personal', path: 'guide.md' };
   const current = await api('read', guide);
   await api('save', { ...guide, revision: current.revision, text: 'changed\n' });
   assert.equal(get('personal/guide.md'), 'changed\n');
@@ -175,9 +176,8 @@ test('settings reset, switches, copy and review share the command state', async 
   const old = get('base/skills/example/SKILL.md');
   put('base/skills/example/SKILL.md', 'new');
   const { overrides } = (await api('status')).skills[0];
-  assert.equal((await api('read', { ...file, layer: 'base' })).text, 'new');
-  assert.equal((await api('read', { ...file, reviewed: true })).text, old);
   const path = { layer: 'personal', path: 'skills/example/SKILL.md' };
+  assert.equal((await api('read', { ...path, layer: 'base' })).text, 'new');
   const copy = await api('read', path);
   assert.equal(copy.reviewed, overrides[0].reviewed);
   assert.deepEqual(copy.layers, ['base', 'personal']);
