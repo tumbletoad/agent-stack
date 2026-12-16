@@ -1,13 +1,28 @@
-import { node, note, button, iconButton } from './ui.js';
+import { node, note, button, iconButton, tooltip } from './ui.js';
 import { icon, layerIcon, tone } from './visual.js';
 
 const expanded = new Set(), phone = matchMedia('(max-width: 780px)');
 let hidden = false, filter = '', last;
 
+function changes(view) {
+  const paths = new Set();
+  for (const { name, uncommitted } of view.layers) {
+    for (const path of uncommitted) {
+      const parts = [name, ...path.split('/')];
+      while (parts.length) {
+        paths.add(parts.join('/'));
+        parts.pop();
+      }
+    }
+  }
+  return paths;
+}
+
 export function tree({ file, view, go }, page) {
   const { layers, outside } = file.inventory;
   const { layer, path } = file.route;
   const selected = file.route.outside ?? layer + '/' + path;
+  let local = changes(view);
   const groups = [], higher = new Map(), changed = new Set();
   for (const skill of view.skills) {
     for (const o of skill.overrides) changed.add(o.layer + '/skills/' + skill.name + '/' + o.path);
@@ -27,10 +42,15 @@ export function tree({ file, view, go }, page) {
       else if (higher.has(path)) parent.mark = 'Overridden by ' + higher.get(path);
       if (!higher.has(path)) higher.set(path, group.layer);
     }
-    const skills = root.children.get('skills')?.children;
-    for (const [name, folder] of skills ?? []) {
-      const file = folder.children.get('SKILL.md');
-      if (file?.route && folder.children.size === 1) skills.set(name, { ...file, name });
+    const skills = root.children.get('skills');
+    if (skills) skills.first = true;
+    for (const folder of skills?.children.values() ?? []) {
+      const main = folder.children.get('SKILL.md');
+      if (!main?.route) continue;
+      folder.children.delete('SKILL.md');
+      folder.route = main.route;
+      folder.mark = main.mark;
+      folder.main = main.key;
     }
   }
   if (outside.length) {
@@ -43,6 +63,7 @@ export function tree({ file, view, go }, page) {
     if (file.route.outside) expanded.add('/outside');
     else {
       const parts = selected.split('/');
+      if (parts.length === 4 && parts[1] === 'skills' && parts[3] === 'SKILL.md') parts.pop();
       while (parts.pop() && parts.length) expanded.add(parts.join('/'));
     }
     if (!selected.toLowerCase().includes(filter.toLowerCase())) filter = '';
@@ -63,36 +84,47 @@ export function tree({ file, view, go }, page) {
     let targetRow;
     function visit(item, depth, parent) {
       const { name, key, route, children, locked, mark } = item;
-      const folder = !route, open = folder && (query ? !collapsed.has(key) : expanded.has(key));
-      const matches = !query || key.toLowerCase().includes(query);
-      if (!matches && (!folder || ![...children.values()].some(match))) return;
-      const kind = folder ? (open ? 'folder-open' : 'folder') :
-        route.path?.endsWith('/SKILL.md') && name !== 'SKILL.md' ? 'skill' :
+      const folder = !!children?.size, open = folder && (query ? !collapsed.has(key) : expanded.has(key));
+      if (query && !match(item)) return;
+      const kind = item.main || route?.outside ? 'skill' : folder ? (open ? 'folder-open' : 'folder') :
         name.endsWith('.json') ? 'json' : name.endsWith('.md') ? 'markdown' : 'text';
-      const row = button([folder && icon(open ? 'chevron-down' : 'chevron-right'),
-        depth ? icon(kind) : key === '/outside' ? icon('stack') : layerIcon(view, key),
-        node('span', '', name), locked && icon('lock'),
-        mark && icon(mark === 'Original changed' ? 'warning' : 'stack')], () => {
-        if (route) return go({ page: 'Editor', ...route });
+      function fold() {
         if (query) open ? collapsed.add(key) : collapsed.delete(key);
         else open ? expanded.delete(key) : expanded.add(key);
         draw(key);
-      }, 'tree-row');
-      row.title = key + (mark ? ' · ' + mark : locked ? ' · Read-only' : '');
+      }
+      const arrow = folder && node('span', 'arrow', icon(open ? 'chevron-down' : 'chevron-right'));
+      if (arrow && route) {
+        arrow.title = (open ? 'Collapse ' : 'Expand ') + name;
+        arrow.onclick = e => { e.stopPropagation(); fold(); };
+      }
+      const fileKey = item.main ?? key;
+      const row = button([arrow, depth ? icon(kind) : key === '/outside' ? icon('stack') : layerIcon(view, key),
+        node('span', 'name', name), locked && icon('lock'),
+        mark && icon(mark === 'Original changed' ? 'warning' : 'stack')],
+        route ? () => go({ page: 'Editor', ...route }) : fold, 'tree-row');
+      const hint = mark ?? (locked ? 'Read-only' : '');
+      row.setAttribute('aria-label', fileKey);
       row.style.setProperty('--depth', depth);
-      row.tabIndex = -1;
       row.setAttribute('role', 'treeitem');
       row.setAttribute('aria-level', depth + 1);
-      row.setAttribute('aria-selected', key === selected);
+      row.setAttribute('aria-selected', fileKey === selected);
       if (folder) row.setAttribute('aria-expanded', open);
       if (!depth) row.classList.add('group', key === '/outside' ? 'outside' : 'tone-' + tone(view, key));
       if (mark) row.lastChild.classList.add(mark === 'Original changed' ? 'changed' : 'overridden');
+      if (item.first) row.classList.add('skills-folder');
+      if (local.has(key)) {
+        if (route && local.has(fileKey)) row.classList.add('modified');
+        row.classList.add('local');
+        tooltip(row, 'Changed since the last commit' + (hint ? ' · ' + hint : ''));
+      } else row.title = fileKey + (hint ? ' · ' + hint : '');
+      row.tabIndex = -1;
       if (key === focus) targetRow = row;
       const i = rows.push(row) - 1;
-      row.onfocus = () => {
+      row.addEventListener('focus', () => {
         list.querySelector('[tabindex="0"]').tabIndex = -1;
         row.tabIndex = 0;
-      };
+      });
       row.onkeydown = e => {
         let target;
         switch (e.key) {
@@ -100,17 +132,20 @@ export function tree({ file, view, go }, page) {
           case 'ArrowUp': target = rows[i - 1]; break;
           case 'Home': target = rows[0]; break;
           case 'End': target = rows.at(-1); break;
-          case 'ArrowLeft': if (open) row.click(); else target = parent; break;
-          case 'ArrowRight': if (folder && !open) row.click(); else if (open && rows[i + 1]?.getAttribute('aria-level') > depth + 1) target = rows[i + 1]; break;
+          case 'ArrowLeft': if (open) fold(); else target = parent; break;
+          case 'ArrowRight': if (folder && !open) fold(); else if (open && rows[i + 1]?.getAttribute('aria-level') > depth + 1) target = rows[i + 1]; break;
           default: return;
         }
         e.preventDefault();
         target?.focus();
       };
-      if (open) for (const child of children.values()) visit(child, depth + 1, row);
+      if (open) {
+        const rank = child => child.first ? 0 : child.route ? 2 : 1;
+        for (const child of [...children.values()].sort((a, b) => rank(a) - rank(b))) visit(child, depth + 1, row);
+      }
     }
     function match(item) {
-      return item.key.toLowerCase().includes(query) || item.children && [...item.children.values()].some(match);
+      return (item.main ?? item.key).toLowerCase().includes(query) || item.children && [...item.children.values()].some(match);
     }
     for (const group of groups) visit(group, 0);
     list.replaceChildren(...rows);
@@ -120,6 +155,7 @@ export function tree({ file, view, go }, page) {
     if (focus) active.focus();
   }
   search.oninput = () => { filter = search.value; collapsed.clear(); draw(); };
+  file.updateTree = view => { local = changes(view); draw(); };
   search.onkeydown = e => { if (e.key === 'ArrowDown') list.querySelector('button')?.focus(); };
   const show = iconButton('folder', 'Show files', () => toggle(true));
   const hide = iconButton('chevron-left', 'Hide files', () => toggle(false));

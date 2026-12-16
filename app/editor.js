@@ -1,11 +1,12 @@
-import { node, note, code, button, select, iconButton, menu } from './ui.js';
+import { node, note, code, button, select, iconButton, menu, tooltip } from './ui.js';
 import { icon, tone } from './visual.js';
-import { switchSkill } from './skills.js';
+import { skillSwitch, switchSkill } from './skills.js';
 import { diff, scrollPosition } from './diff.js';
 import { tree } from './tree.js';
 
 let last;
 const lf = text => text.replace(/\r\n?/g, '\n');
+const modified = (view, layer, path) => view.layers.find(l => l.name === layer)?.uncommitted.includes(path);
 
 export async function load({ api }, view, route) {
   const inventory = await api('files');
@@ -28,15 +29,17 @@ export async function load({ api }, view, route) {
   const versions = new Map([[layer, detail]]);
   const alternatives = detail.layers.filter(name => layer !== name);
   if (detail.reviewed) alternatives.push('/reviewed');
+  if (modified(view, layer, path)) alternatives.push('/commit');
   if (!detail.binary) await Promise.all(alternatives.map(async name => {
-    const request = name === '/reviewed' ? { layer, path, reviewed: true } : { layer: name, path };
+    const request = name === '/reviewed' ? { layer, path, reviewed: true } :
+      name === '/commit' ? { layer, path, committed: true } : { layer: name, path };
     try { versions.set(name, await api('read', request)); }
     catch (error) { versions.set(name, { error: error.message }); }
   }));
   return {
     inventory, route, detail, versions,
     get revision() {
-      return JSON.stringify([inventory, ...[layer, ...alternatives].map(name => versions.get(name)?.revision)]);
+      return JSON.stringify([inventory, ...[...versions.keys()].sort().map(name => [name, versions.get(name).revision])]);
     },
   };
 }
@@ -47,12 +50,14 @@ export function changed(app, file) {
 }
 
 function links({ view, go, openSkill }, title, names) {
-  if (!names?.length) return [];
-  return [note(title), ...names.map(name => {
+  if (!names?.length) return;
+  const items = names.map(name => {
     const layer = view.guides.find(layer => name === layer + '/guide.md');
     if (layer) return button(layer, () => go({ page: 'Editor', layer, path: 'guide.md' }), 'link');
     return view.skills.some(s => s.name === name) ? button(name, () => openSkill(name), 'link') : code(name);
-  })];
+  });
+  if (names.length <= 3 && names.join(' ').length <= 50) return node('div', 'references', note(title), items);
+  return node('details', '', node('summary', '', title + ' (' + names.length + ')'), node('div', 'references', items));
 }
 
 function review(app, row, layer) {
@@ -182,21 +187,28 @@ export function editor(app) {
   const editable = file.inventory.layers.some(g => g.layer === layer && g.editable);
   const filename = path?.split('/').at(-1) ?? 'SKILL.md';
   const heading = node('strong', '', !editable && icon('lock'), skill && filename === 'SKILL.md' ? skill : filename);
-  const info = node('div', 'file-name', heading, note(outside || path));
+  const info = node('div', 'file-name', node('div', 'file-title', heading, row && skillSwitch(app, row)), note(outside || path));
   info.title = detail.path;
   controls.append(info);
-  if (row) {
-    const use = select('Version to install', [['on', 'Highest layer'], ...row.versions, ['off', 'Off']],
-      row.rule.value, value => app.discard() && switchSkill(app, name, value));
-    use.title = 'Version of ' + name + ' to install';
-    controls.append(node('label', 'install-version', 'Install', use));
-  }
   const tabs = node('div', 'versions');
+  const used = row?.enabled && row.files.find(f => f.path === relative)?.layer;
   for (const version of detail.layers.toReversed()) {
-    const tab = button(version, () => go({ page: 'Editor', path, layer: version }), 'tone-' + tone(view, version));
+    const cls = 'tone-' + tone(view, version);
+    if (detail.layers.length === 1) {
+      tabs.append(node('span', 'tag ' + cls, version));
+      break;
+    }
+    const tab = button([version, version === used && icon('check')], () => go({ page: 'Editor', path, layer: version }), cls);
     tab.setAttribute('aria-pressed', version === layer);
-    tab.title = 'View ' + version;
+    if (version === used) tooltip(tab, 'In use');
+    else tab.title = 'View ' + version;
     tabs.append(tab);
+  }
+  if (row?.enabled && detail.layers.length > 1 && layer !== used && row.versions.includes(layer)) {
+    const choice = layer === detail.layers.at(-1) ? 'on' : layer;
+    const use = button('Use this version', () => switchSkill(app, name, choice), 'use');
+    use.title = 'Use ' + layer + ' for ' + name;
+    tabs.append(use);
   }
   if (tabs.childElementCount) controls.append(tabs);
   const reload = iconButton('reload', 'Reload from disk', () => go(app.route));
@@ -221,32 +233,39 @@ export function editor(app) {
   }
   option('/reviewed', 'Last reviewed original', layer, '/reviewed');
   if (source) option('/changes', 'Changes to original', source, '/reviewed');
+  option('/commit', 'Last commit', layer, '/commit');
   let active = options.find(o => o.value === route.compare);
   const changes = active?.value === '/changes';
   const left = pane(changes ? versions.get(source).text : detail.text, !editable || changes, 'File text');
   const input = left.input;
   const area = node('div', 'panes', left.el);
-  const picker = menu('Compare with', [{ value: '', content: [icon('compare'), 'Compare'] },
-    ...options.map(o => ({ value: o.value, content: [icon('compare'), node('span', '', o.title), ' ', o.count] }))],
-    active?.value ?? '', value => {
-      const next = options.find(o => o.value === value);
-      if (changes || value === '/changes' || next?.left === view.owner && !editable) {
-        picker.value = active?.value ?? '';
-        return go({ ...route, compare: value });
-      }
-      active = next;
-      route.compare = value;
-      compare();
-    });
-  if (options.length) controls.append(picker);
+  function choose(value) {
+    const next = options.find(o => o.value === value);
+    if (changes || value === '/changes' || next?.left === view.owner && !editable) {
+      picker.value = active?.value ?? '';
+      return go({ ...route, compare: value });
+    }
+    active = next;
+    route.compare = value;
+    compare();
+  }
+  function compareMenu() {
+    const items = options.map(o => ({ value: o.value, content: [icon('compare'), node('span', '', o.title), ' ', o.count] }));
+    items.unshift({ value: '', content: [icon('compare'), 'Compare'] });
+    const picker = menu('Compare with', items, active?.value ?? '', choose);
+    picker.hidden = !options.length;
+    return picker;
+  }
+  let picker = compareMenu();
+  controls.append(picker);
   controls.append(reload);
   if (skill) copyTo(app, controls, skill, relative, editable);
   const save = button([icon('save'), 'Save'], saveFile, 'primary');
   save.title = 'Save file (Ctrl+S)';
   if (!input.readOnly) controls.append(save);
   panel.append(area);
-  const refs = [...links(app, 'Used by', row?.usedBy), ...links(app, 'Depends on', row?.dependsOn)];
-  if (refs.length) panel.append(node('div', 'refs', refs));
+  const refs = node('div', 'refs', links(app, 'Depends on', row?.dependsOn), links(app, 'Used by', row?.usedBy));
+  if (refs.childElementCount) panel.append(refs);
   const failed = [...versions.values()].find(v => v.error);
   if (failed) warn('Comparison unavailable. ' + failed.error);
 
@@ -268,7 +287,7 @@ export function editor(app) {
         conflict ? 'Your draft' : changes ? 'Current original · ' + source : layer,
         node('span', 'plus', '+' + result.added));
       right.title.replaceChildren(icon('lock'), conflict ? 'On disk' :
-        active.right === '/reviewed' ? 'Last reviewed original' : active.right,
+        active.right === '/reviewed' ? 'Last reviewed original' : active.right === '/commit' ? 'Last commit' : active.right,
         node('span', 'minus', '−' + result.removed));
     } else left.title.replaceChildren();
     sync(left, right, chunks, false);
@@ -312,6 +331,25 @@ export function editor(app) {
     if (!latest.layers) throw Error(latest.errors.join('\n'));
     app.view = latest;
     app.navigation();
+    file.updateTree(latest);
+    // Keep the textarea, its undo history and any further typing intact.
+    const committed = options.find(o => o.value === '/commit');
+    const local = modified(latest, layer, path);
+    if (local && !committed) {
+      versions.set('/commit', await api('read', { layer, path, committed: true }));
+      option('/commit', 'Last commit', layer, '/commit');
+    } else if (!local && committed) {
+      versions.delete('/commit');
+      options.splice(options.indexOf(committed), 1);
+      if (active === committed) {
+        active = undefined;
+        route.compare = '';
+      }
+    } else return;
+    const next = compareMenu();
+    picker.replaceWith(next);
+    picker = next;
+    compare();
   }
   const resume = button('Continue editing', () => {
     saved = lf(conflict.text);
