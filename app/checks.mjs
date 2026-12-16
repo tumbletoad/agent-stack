@@ -1,6 +1,19 @@
 import path from 'node:path';
 import { inside, read, stat } from './files.mjs';
 
+export function metadata(bytes) {
+  const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(bytes?.toString())?.[1] ?? '';
+  const match = /^description:[ \t]*(.*)$/m.exec(header);
+  let description = match?.[1].trim().replace(/^(['"])(.*)\1$/, '$2') ?? '';
+  if (/^[>|][-+]?$/.test(description)) {
+    const rest = header.slice(match.index + match[0].length).trimEnd().split(/\r?\n/).slice(1);
+    const stop = rest.findIndex(line => /^\S/.test(line));
+    description = rest.slice(0, stop < 0 ? rest.length : stop).map(line => line.trim())
+      .join(description[0] === '>' ? ' ' : '\n').trim();
+  }
+  return { description, manual: /^disable-model-invocation:[ \t]*true\s*$/m.test(header) };
+}
+
 export function check({ view, root, entry, guides, content, files: versions }, rows) {
   const failures = new Set(view.checks);
   function inspect(body, source, layer, skill) {
@@ -12,7 +25,8 @@ export function check({ view, root, entry, guides, content, files: versions }, r
         const user = skill?.name ?? source;
         if (row && !row.usedBy.includes(user)) row.usedBy.push(user);
       }
-      if (!row?.enabled) miss('missing or disabled skill ' + name);
+      if (!row) miss('missing skill ' + name);
+      else if (!row.enabled) return;
       else if (file && ![...content.get(name).keys()].some(key => key === file || key.startsWith(file + '/'))) {
         miss('missing ' + name + '/' + file);
       }
@@ -44,7 +58,11 @@ export function check({ view, root, entry, guides, content, files: versions }, r
         const global = local.startsWith('{{stack}}/');
         const target = path.posix.normalize(local.replace(/^\{\{(?:stack|layer)\}\}\//, ''));
         if (target.startsWith('../') || target === '..') miss(ref + ' leaves the layer');
-        else if (!stat(inside(global ? root : path.join(root, layer), target))) miss(ref);
+        else {
+          try {
+            if (!stat(inside(global ? root : path.join(root, layer), target))) miss(ref);
+          } catch { miss(ref); }
+        }
       }
     }
   }
@@ -53,11 +71,9 @@ export function check({ view, root, entry, guides, content, files: versions }, r
   for (const layer of guides) inspect(read(path.join(root, layer, 'guide.md')), layer + '/guide.md', layer);
   for (const row of rows.values()) {
     const files = content.get(row.name);
-    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(files.get('SKILL.md')?.bytes.toString())?.[1] ?? '';
-    row.description = /^description:[ \t]*(.+)$/m.exec(header)?.[1].trim().replace(/^(['"])(.*)\1$/, '$2') ?? '';
-    row.manual = /^disable-model-invocation:[ \t]*true\s*$/m.test(header);
+    Object.assign(row, metadata(files.get('SKILL.md')?.bytes));
     if (!row.enabled) continue;
-    if (!row.layer) failures.add(row.name + ': missing SKILL.md');
+    if (!row.layer) view.errors.push(row.name + ': missing SKILL.md');
     const policy = files.get('agents/openai.yaml')?.bytes.toString() ?? '';
     if (row.manual && !/^\s*allow_implicit_invocation:\s*false\s*$/m.test(policy)) {
       failures.add(row.name + ': manual-only skill needs its Codex policy');

@@ -14,8 +14,9 @@ function identity(root) {
   try {
     for (const who of ['AUTHOR', 'COMMITTER']) git(root, '-c', 'user.useConfigOnly=true', 'var', 'GIT_' + who + '_IDENT');
   } catch {
-    throw Error('Set your Git user.name and user.email before updating');
+    return ['-c', 'user.name=Agent Stack', '-c', 'user.email=stack@example.invalid'];
   }
+  return [];
 }
 
 function checkpoint(root) {
@@ -27,12 +28,12 @@ function checkpoint(root) {
     if (stat(path.join(dir, name))) throw Error('Finish the current Git operation first');
   }
   if (dirty(root)) {
-    identity(root);
+    const author = identity(root);
     // A staged file can contain edits no longer present in the working tree.
-    if (git(root, 'diff', '--cached', '--name-only')) git(root, 'commit', '-m', 'Save staged stack changes');
+    if (git(root, 'diff', '--cached', '--name-only')) git(root, ...author, 'commit', '-m', 'Save staged stack changes');
     if (dirty(root)) {
       git(root, 'add', '-A');
-      git(root, 'commit', '-m', 'Save local stack changes before updating');
+      git(root, ...author, 'commit', '-m', 'Save local stack changes before updating');
     }
   }
   return branch;
@@ -55,11 +56,11 @@ function merge(dir, { source, sha }) {
     git(dir, 'merge', '--ff-only', sha);
     return;
   }
-  identity(dir);
+  const author = identity(dir);
   const docs = ['README.md', 'AGENTS.md'];
   let conflicts = [];
   try {
-    git(dir, 'merge', '--no-ff', '--no-commit', sha);
+    git(dir, ...author, 'merge', '--no-ff', '--no-commit', sha);
   } catch (error) {
     conflicts = git(dir, 'diff', '--name-only', '--diff-filter=U').split('\n');
     if (!conflicts.every(name => docs.includes(name))) throw error;
@@ -70,7 +71,7 @@ function merge(dir, { source, sha }) {
       git(dir, 'restore', '--source=HEAD', '--staged', '--worktree', '--', name);
     }
   }
-  git(dir, 'commit', '-m', source === 'own' ? 'Merge personal stack changes' : 'Update the underlying stack');
+  git(dir, ...author, 'commit', '-m', source === 'own' ? 'Merge personal stack changes' : 'Update the underlying stack');
 }
 
 export function update(root, home, options = {}) {

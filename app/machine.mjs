@@ -10,7 +10,7 @@ const tools = {
   codex: ['AGENTS.md', 'skills'],
   gemini: ['AGENTS.md', 'config/skills'],
   cursor: ['rules/agent-stack.mdc', 'skills'],
-  grok: ['AGENTS.md', 'skills'],
+  grok: ['rules/agent-stack.md', 'skills'],
 };
 
 const providerHome = /^\.(claude|codex|gemini|cursor|grok)(-\d+)?$/i;

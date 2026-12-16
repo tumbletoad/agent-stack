@@ -99,10 +99,10 @@ export function resolveStack(root, machine = {}, checkout = root) {
       uncommitted: 0, unpushed: null,
       name, on: all.get(name).on, from: all.get(name).from, active: names.includes(name), editable: names.indexOf(name) >= boundary,
     })),
-    settings: {}, skills: [], checks: [], variant: all.get('personal')?.on ?? owner, owner,
+    settings: {}, skills: [], checks: [], errors: [], guides: [], variant: all.get('personal')?.on ?? owner, owner,
   };
   const settings = new Map(), switches = new Map(), files = new Map(), spellings = new Map();
-  const guides = [];
+  const { guides } = view;
   let entry;
   for (const name of names) {
     const data = all.get(name);
@@ -122,6 +122,14 @@ export function resolveStack(root, machine = {}, checkout = root) {
   view.settings = Object.fromEntries(settings);
   const values = Object.fromEntries([...settings].map(([key, setting]) => [key, setting.value]));
   values.stack = slash(checkout);
+  for (const [name, { value, layer }] of switches) {
+    const pin = !['on', 'off'].includes(value);
+    const header = files.get(name + '/SKILL.md');
+    if (!header || pin && !header.some(v => names.indexOf(v.layer) <= names.indexOf(value))) {
+      view.checks.push(layer + ': invalid skill switch ' + name + ' = ' + value);
+      if (pin) switches.delete(name);
+    }
+  }
   const content = new Map(), rows = new Map();
   for (const [key, versions] of files) {
     const [name, ...tail] = key.split('/');
@@ -153,40 +161,43 @@ export function resolveStack(root, machine = {}, checkout = root) {
     content.get(name).set(file, { bytes, mode: chosen.mode });
     if (file === 'SKILL.md') row.layer = chosen.layer;
   }
-  for (const [name, { value, layer }] of switches) {
-    if (!rows.has(name) || !['on', 'off'].includes(value) && !rows.get(name).layers.includes(value)) {
-      view.checks.push(layer + ': invalid skill switch ' + name + ' = ' + value);
-    }
-  }
   view.skills = [...rows.values()];
   const stack = { root, checkout, view, all, guides, entry, files, content, values };
   check(stack, rows);
   return stack;
 }
 
-export function edit(stack, command, target) {
-  const { root, view: { owner }, files } = stack;
+export function editable(view, owner) {
+  const index = view.layers.findIndex(l => l.name === owner && l.editable);
+  if (index < 0) throw Error('Not an editable layer: ' + owner);
+  return index;
+}
+
+export function edit(stack, command, target, owner = stack.view.owner, sourceLayer) {
+  const { root, view, files } = stack;
+  const index = editable(view, owner);
   const [name, ...tail] = parts(target);
   const dir = path.join(root, owner);
   const layerFile = inside(dir, 'layer.json');
   const data = config(layerFile);
   const marks = data.reviewed ??= {};
+  const lower = versions => versions.filter(v => view.layers.slice(0, index).some(l => l.name === v.layer));
   if (command === 'copy') {
-    const row = stack.view.skills.find(s => s.name === name);
-    const chosen = row?.files.find(f => f.path === tail.join('/'))?.layer;
-    const source = files.get(target)?.find(v => v.layer === chosen);
-    if (!tail.length || !source || source.layer === owner) throw Error('Expected a lower-layer file: ' + target);
+    const versions = lower(files.get(target) ?? []);
+    const source = sourceLayer ? versions.find(v => v.layer === sourceLayer) : versions.at(-1);
+    if (!tail.length || !source) throw Error('Expected a lower-layer file: ' + target);
     const file = inside(dir, 'skills/' + target);
     mkdir(path.dirname(file));
     fs.writeFileSync(file, source.bytes, { flag: 'wx', mode: source.mode });
     marks[target] = source.hash;
   } else {
     if (command !== 'reviewed' || tail.length) throw Error('Expected a skill name');
-    const owned = [...files].filter(([key, versions]) => key.startsWith(name + '/') && versions.at(-1).layer === owner);
+    const owned = [...files].filter(([key, versions]) => key.startsWith(name + '/') && versions.some(v => v.layer === owner));
     if (!owned.length) throw Error('No files in ' + owner + ' for ' + name);
     for (const key of Object.keys(marks)) if (key.startsWith(name + '/')) delete marks[key];
     for (const [key, versions] of owned) {
-      if (versions.length > 1) marks[key] = versions.at(-2).hash;
+      const original = lower(versions).at(-1);
+      if (original) marks[key] = original.hash;
     }
   }
   // The machine's variant never changes the shared "on" field.

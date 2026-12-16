@@ -4,17 +4,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { json } from './files.mjs';
-import { apply, status } from './install.mjs';
-import { edit, resolveStack } from './layers.mjs';
-import { machineFor, setup } from './machine.mjs';
-import { locked, restore } from './transaction.mjs';
+import { apply, change, status } from './install.mjs';
+import { setup } from './machine.mjs';
+import { restore } from './transaction.mjs';
 import { update } from './update.mjs';
 
 const root = path.dirname(import.meta.dirname);
 const home = fs.realpathSync(os.homedir());
 const [command = 'status', ...args] = process.argv.slice(2);
 const list = { type: 'string', multiple: true };
-const install = { yes: { type: 'boolean' }, replace: list, append: list };
+const flag = { type: 'boolean' }, variant = { type: 'string' };
+const install = { yes: flag, json: flag, replace: list, append: list, 'replace-all': flag };
+const edit = { variant, layer: { type: 'string' } };
 
 function show(view) {
   if (command === 'status' && view.layers) {
@@ -34,22 +35,23 @@ function show(view) {
     for (const c of view.changes ?? []) console.log(c.action, c.path);
     for (const c of view.conflicts ?? []) console.log(c.reason, '--replace', c.path, c.canAppend ? 'or --append ' + c.path : '');
     if (view.blocked) console.error('Nothing installed. Choose an action for each conflict.');
-    if (!view.changes?.length && !view.checks.length) console.log('No install changes.');
+    if (!view.changes?.length && !view.errors.length) console.log('No install changes.');
   }
-  for (const error of view.checks) console.error('Check failed:', error);
+  for (const note of view.checks) console.error('Check:', note);
+  for (const error of view.errors) console.error('Error:', error);
   if (view.stale) console.error('Preview missing or changed. Check this preview before running --yes again.');
   if (view.installed) console.log(view.backup ? 'Installed. Backup in ' + view.backup : 'Already up to date.');
 }
 
 try {
-  const options = { status: { json: { type: 'boolean' } }, setup: { variant: { type: 'string' }, home: list },
-    apply: install, update: install, restore: {}, copy: {}, reviewed: {}, open: {} };
+  const options = { status: { json: flag, variant }, setup: { variant, home: list },
+    apply: install, update: install, restore: {}, copy: edit, reviewed: edit, open: {} };
   if (!Object.hasOwn(options, command)) throw Error('Choose a command: ' + Object.keys(options).join(', '));
   const edits = command === 'copy' || command === 'reviewed';
   const { values, positionals } = parseArgs({ args, options: options[command], allowPositionals: edits });
   if (edits) {
-    if (positionals.length !== 1) throw Error('Expected ' + (command === 'copy' ? '<skill>/<file>' : '<skill>'));
-    const result = locked(home, () => edit(resolveStack(root, machineFor(root, home)), command, positionals[0]));
+    if (positionals.length !== 1) throw Error('Expected ' + (command === 'copy' ? '<skill>[/<file>]' : '<skill>'));
+    const result = change(root, home, command, positionals[0], values);
     console.log(command, result);
   } else if (command === 'setup') {
     console.log(json(setup(root, home, { variant: values.variant, homes: values.home })));
@@ -59,7 +61,7 @@ try {
     const view = { status, apply, update }[command](root, home, values);
     if (values.json) console.log(json(view));
     else show(view);
-    if (view.checks.length || view.stale || view.blocked) process.exitCode = 2;
+    if (view.errors.length || view.stale || view.blocked) process.exitCode = 2;
   }
 } catch (error) {
   console.error(error.message);

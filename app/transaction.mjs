@@ -133,8 +133,8 @@ export function restore(home) {
 
 // Call under locked(). Stage everything including the ownership record before
 // publishing the journal. Nothing in a provider home is recursively removed.
-export function install(home, changes, targets) {
-  if (!changes.length) return;
+export function install(home, changes, targets, adopt = false) {
+  if (!changes.length && !adopt) return;
   const id = randomUUID();
   const dir = backup(home, id);
   mkdir(dir);

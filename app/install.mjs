@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { atomic, digest, inside, json, slash, stat } from './files.mjs';
+import { atomic, digest, inside, json, mkdir, parts, slash, stat } from './files.mjs';
+import { metadata } from './checks.mjs';
 import { counts } from './git.mjs';
-import { render, resolveStack } from './layers.mjs';
+import { edit, editable, render, resolveStack } from './layers.mjs';
 import { machineFor, providers } from './machine.mjs';
 import { install, load, locked, signature, snapshot, state } from './transaction.mjs';
 
@@ -85,6 +86,44 @@ function desired(stack, home, homes) {
   return wanted;
 }
 
+// Only the installed skill itself can be a link. Never copy a linked subtree.
+export function outsideFolder(home, key) {
+  const file = inside(home, key, true);
+  const dir = stat(file)?.isSymbolicLink() ? path.resolve(path.dirname(file), fs.readlinkSync(file)) : file;
+  if (!stat(dir)?.isDirectory() || !stat(inside(dir, 'SKILL.md'))?.isFile()) throw Error('Invalid outside skill: ' + key);
+  return dir;
+}
+
+export function change(root, home, command, target, { variant, layer, source } = {}) {
+  return locked(home, () => {
+    const stack = resolveStack(root, machineFor(root, home) ?? { variant });
+    if (command !== 'copy' || parts(target).length > 1) return edit(stack, command, target, layer, source);
+    const { view } = stack;
+    layer ??= view.owner;
+    editable(view, layer);
+    if (view.skills.some(s => s.name === target)) throw Error('Already in the stack: ' + target);
+    const matches = status(root, home, { variant }).outside.filter(s => s.name === target && (!source || s.path === source));
+    const dirs = new Set(matches.map(s => outsideFolder(home, s.path)));
+    if (dirs.size !== 1) throw Error('Expected one outside skill: ' + target);
+    const dest = inside(root, layer + '/skills/' + target);
+    if (stat(dest)) throw Error('Already exists: ' + dest);
+    mkdir(path.dirname(dest));
+    const temp = fs.mkdtempSync(path.join(root, '.import-'));
+    try {
+      fs.cpSync([...dirs][0], temp, { recursive: true, filter(file) {
+        parts(path.basename(file));
+        const info = stat(file);
+        if (!info.isFile() && !info.isDirectory()) throw Error('Unexpected link or special file: ' + file);
+        return true;
+      } });
+      fs.renameSync(temp, dest);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+    return layer + '/' + target;
+  });
+}
+
 function inventory(home, view, states) {
   const roots = new Set([index, ...view.homes.map(p => p.shared ?? p.skills)]);
   view.outside = [];
@@ -96,7 +135,12 @@ function inventory(home, view, states) {
       const key = name + '/' + child.name;
       if (states.has(key)) continue;
       if (child.isSymbolicLink() || child.isDirectory() && stat(path.join(dir, child.name, 'SKILL.md'))) {
-        view.outside.push({ name: child.name, path: key, link: child.isSymbolicLink() });
+        const skill = { name: child.name, path: key, link: child.isSymbolicLink(), description: '' };
+        try {
+          const dir = outsideFolder(home, key);
+          Object.assign(skill, metadata(fs.readFileSync(path.join(dir, 'SKILL.md'))));
+        } catch (error) { skill.error = error.message; }
+        view.outside.push(skill);
       }
     }
   }
@@ -116,11 +160,11 @@ function inventory(home, view, states) {
 // layer (SKILL.md), files[{path, layers, layer}], enabled, rule{value, layer},
 // manual, usedBy, dependsOn, overrides[{path, layer, reviewed, original}],
 // state and providers[home]. homes[] lists found and registered homes. outside[],
-// changes[], conflicts[] use home-relative paths. checks[] holds blocking errors.
-// A malformed stack can return only checks. A null unpushed means no tracking branch.
-export function plan(root, home, source = root) {
+// changes[], conflicts[] use home-relative paths. checks[] advises and errors[] blocks.
+// A malformed stack can return only errors. A null unpushed means no tracking branch.
+export function plan(root, home, source = root, variant) {
   const machine = machineFor(root, home);
-  const stack = resolveStack(source, machine, root);
+  const stack = resolveStack(source, machine ?? { variant }, root);
   const { view } = stack;
   if (machine && view.owner !== 'personal') throw Error('Registered checkout is missing its personal layer');
   view.registered = !!machine;
@@ -143,7 +187,8 @@ export function plan(root, home, source = root) {
     const { item, block, append } = target;
     const before = signature(current, true), after = signature(item, true);
     let conflict = target.conflict;
-    if (!entry && !previous && current) conflict = 'outside the stack';
+    if (before === after) conflict = undefined;
+    else if (!entry && !previous && current) conflict = 'outside the stack';
     if (!entry && previous && before !== previous.hash && before !== after) conflict = 'edited after installation';
     const action = conflict ? 'conflict' : before === after ? 'installed'
       : !after ? 'remove' : before ? 'replace' : 'add';
@@ -158,22 +203,22 @@ export function plan(root, home, source = root) {
   const approval = digest(json([root, machine, view.conflicts, view.checks,
     Object.entries(targets).map(([name, target]) => [name, target.hash]),
     writes.map(w => [w.path, w.before, signature(w.item)])]));
-  return { view, writes, targets, approval };
+  return { view, writes, targets, approval, adopt: Object.keys(targets).some(name => !last[name]) };
 }
 
-export function status(root, home) {
+export function status(root, home, { variant } = {}) {
   try {
-    const { view } = plan(root, home);
+    const { view } = plan(root, home, root, variant);
     if (load(home, 'pending.json')) view.checks.push('Interrupted install. Run apply to recover.');
     counts(root, view);
     return view;
   } catch (error) {
-    return { checks: [error.message] };
+    return { checks: [], errors: [error.message] };
   }
 }
 
 // Save only the digest for CLI approval. The page can pass the digest it showed.
-export function approve(home, command, result, { yes, expected, replace = [], append = [] }, merge) {
+export function approve(home, command, result, { yes, expected, replace = [], append = [], 'replace-all': all }, merge) {
   const { view, approval, writes, targets } = result;
   const name = command + '-preview.json';
   if (!view.registered) throw Error('Run setup in this checkout first');
@@ -182,17 +227,17 @@ export function approve(home, command, result, { yes, expected, replace = [], ap
     atomic(state(home, name), json(approval));
     return { ...view, approval, stale: !!yes };
   }
-  if (view.checks.length) return view;
+  if (view.errors.length) return view;
   for (const conflict of view.conflicts) {
     if (append.includes(conflict.path) && conflict.canAppend) {
       const write = writes.find(w => w.path === conflict.path);
       write.item = write.append;
       targets[write.path].item = write.item;
       targets[write.path].hash = signature(write.item);
-    } else if (!replace.includes(conflict.path)) return { ...view, blocked: true };
+    } else if (!all && !replace.includes(conflict.path)) return { ...view, blocked: true };
   }
   merge?.();
-  const backup = install(home, writes, targets);
+  const backup = install(home, writes, targets, result.adopt);
   fs.rmSync(state(home, name), { force: true });
   return { ...view, installed: true, backup };
 }
