@@ -1,0 +1,7 @@
+.tone-blue { --tone: var(--blue); --tone-wash: var(--wash) }
+.tone-teal { --tone: var(--teal); --tone-wash: var(--twh) }
+.tone-purple { --tone: var(--purple); --tone-wash: var(--pwh) }
+.tone-pink { --tone: #a04277; --tone-wash: #fcebf5 }
+:root[data-theme=dark] .tone-pink { --tone: #eeabda; --tone-wash: #492e43 }
+.tone-amber { --tone: var(--amber); --tone-wash: var(--awh) }
+.tone-green { --tone: var(--green); --tone-wash: var(--gwh) }
