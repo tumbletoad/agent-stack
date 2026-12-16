@@ -15,6 +15,21 @@ It holds how agents should work. It holds nothing about you. Your accounts, mach
 | `principle-*` skills | One engineering principle each, read when a line in the base agent is not enough |
 | Other skills | Git workflow, technical writing, benchmarks, plan review, council, swarm, and a decision log |
 
+## Build your own stack
+
+You need Git, Node 22 or newer, and an empty private repository. Don't use GitHub's fork button, because a fork of a public repository is public too.
+
+1. Clone this repository: `git clone https://github.com/tumbletoad/agent-stack ~/agent-stack`. Any folder works.
+2. In that folder, run `node app/stack.mjs setup`. It adds a `personal/` layer for your own rules and skills. It also disconnects the clone from this repository, so you can't push private things here.
+3. Run `node app/stack.mjs open`. Look around, change what you want, and install from the **Changes** page. You see every change before it happens.
+4. Commit, and push to your private repository: `git add -A`, `git commit -m "Start my stack"`, `git remote add origin <your repository>`, `git push -u origin main`.
+
+From then on the repository is yours. The **Changes** page brings in updates from this base when you ask for them and keeps your own versions. Push afterwards to save them. On another computer, clone your own repository and run `setup` there.
+
+Your coding agent can do all of this. Give it this page and ask it to set up your stack.
+
+For a team, put a layer such as `company/` between the two, in the team's own repository. Its `layer.json` has `"on": "base"` and this repository's address as `from`. Everyone clones the team's repository and gets a personal layer on top. Whoever maintains it takes base updates with `git pull --no-rebase https://github.com/tumbletoad/agent-stack main`, and does not run `setup` in that clone.
+
 ## How the layers work
 
 A layer is a folder at the repository root with a `layer.json`. Its `on` names the layer below. The highest value wins for each setting, skill switch and file under `skills/`. The highest `entry.md` names the guides agents read in place. A layer's `from` gives the Git address for updates to the layers below it.
