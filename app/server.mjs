@@ -10,8 +10,10 @@ import { update } from './update.mjs';
 import { configure, readFile, saveFile } from './workspace.mjs';
 
 const assets = new Map([
-  ['/', ['index.html', 'text/html']], ['/style.css', ['style.css', 'text/css']],
-  ['/page.js', ['page.js', 'text/javascript']],
+  ['/', ['index.html', 'text/html']],
+  ...['style', 'overview', 'skills', 'editor'].map(name => ['/' + name + '.css', [name + '.css', 'text/css']]),
+  ...['page', 'app', 'ui', 'visual', 'overview', 'skills', 'settings', 'changes', 'editor', 'diff']
+    .map(name => ['/' + name + '.js', [name + '.js', 'text/javascript']]),
 ]);
 
 function dispatch(root, home, request) {
