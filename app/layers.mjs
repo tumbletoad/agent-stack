@@ -38,6 +38,10 @@ export function layers(root) {
   }
   if (!all.size) throw Error('No layer.json found in ' + root);
   for (const name of all.keys()) chain(all, name);
+  if ([...all.values()].filter(layer => !layer.on).length !== 1) throw Error('Only the bottom layer can omit on');
+  if (new Set([...all.keys()].map(name => name.normalize().toLowerCase())).size !== all.size) {
+    throw Error('Layer names must differ by more than case');
+  }
   return all;
 }
 
@@ -91,8 +95,9 @@ export function resolveStack(root, machine = {}, checkout = root) {
   const boundary = Math.max(0, names.findLastIndex(name => all.get(name).from));
   const owner = names.at(-1);
   const view = {
-    layers: [...all].map(([name, { on, from }]) => ({
-      name, on, from, active: names.includes(name), editable: names.indexOf(name) >= boundary,
+    layers: [...new Set([...names, ...all.keys()])].map(name => ({
+      uncommitted: 0, unpushed: null,
+      name, on: all.get(name).on, from: all.get(name).from, active: names.includes(name), editable: names.indexOf(name) >= boundary,
     })),
     settings: {}, skills: [], checks: [], variant: all.get('personal')?.on ?? owner, owner,
   };
@@ -167,7 +172,9 @@ export function edit(stack, command, target) {
   const data = config(layerFile);
   const marks = data.reviewed ??= {};
   if (command === 'copy') {
-    const source = files.get(target)?.at(-1);
+    const row = stack.view.skills.find(s => s.name === name);
+    const chosen = row?.files.find(f => f.path === tail.join('/'))?.layer;
+    const source = files.get(target)?.find(v => v.layer === chosen);
     if (!tail.length || !source || source.layer === owner) throw Error('Expected a lower-layer file: ' + target);
     const file = inside(dir, 'skills/' + target);
     mkdir(path.dirname(file));
@@ -177,9 +184,9 @@ export function edit(stack, command, target) {
     if (command !== 'reviewed' || tail.length) throw Error('Expected a skill name');
     const owned = [...files].filter(([key, versions]) => key.startsWith(name + '/') && versions.at(-1).layer === owner);
     if (!owned.length) throw Error('No files in ' + owner + ' for ' + name);
+    for (const key of Object.keys(marks)) if (key.startsWith(name + '/')) delete marks[key];
     for (const [key, versions] of owned) {
       if (versions.length > 1) marks[key] = versions.at(-2).hash;
-      else delete marks[key];
     }
   }
   // The machine's variant never changes the shared "on" field.

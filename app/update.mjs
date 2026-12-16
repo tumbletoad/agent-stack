@@ -19,6 +19,7 @@ function identity(root) {
 }
 
 function checkpoint(root) {
+  if (!stat(path.join(root, '.git'))) throw Error('Run update in a Git checkout');
   const branch = git(root, 'branch', '--show-current');
   if (!branch) throw Error('Switch to a branch before updating');
   const dir = git(root, 'rev-parse', '--absolute-git-dir');
@@ -27,8 +28,12 @@ function checkpoint(root) {
   }
   if (dirty(root)) {
     identity(root);
-    git(root, 'add', '-A');
-    git(root, 'commit', '-m', 'Save local stack changes before updating');
+    // A staged file can contain edits no longer present in the working tree.
+    if (git(root, 'diff', '--cached', '--name-only')) git(root, 'commit', '-m', 'Save staged stack changes');
+    if (dirty(root)) {
+      git(root, 'add', '-A');
+      git(root, 'commit', '-m', 'Save local stack changes before updating');
+    }
   }
   return branch;
 }
@@ -72,25 +77,29 @@ export function update(root, home, options = {}) {
   return locked(home, () => {
     const machine = machineFor(root, home);
     if (!machine) throw Error('Run setup in this checkout first');
-    const { view } = resolveStack(root, machine);
     const branch = checkpoint(root);
     const before = head(root);
     const incoming = [];
-    const tracking = git(root, 'for-each-ref', '--format=%(upstream:remotename) %(upstream:remoteref)', 'refs/heads/' + branch);
-    if (tracking) incoming.push(fetch(root, 'own', ...tracking.split(' ')));
-    else if (git(root, 'remote').split('\n').includes('origin')) {
-      incoming.push(fetch(root, 'own', 'origin', 'refs/heads/' + branch));
-    }
-    const from = view.layers.find(layer => layer.active && layer.editable && layer.from)?.from;
-    if (from) incoming.push(fetch(root, 'from', from, 'HEAD'));
-    const changes = incoming.some(item => item.commits.length);
-    const temp = changes && fs.mkdtempSync(state(home, 'merge-'));
-    const source = changes ? path.join(temp, 'stack') : root;
-    try {
-      if (changes) {
+    let temp, source = root;
+    function integrate(...args) {
+      const item = fetch(root, ...args);
+      incoming.push(item);
+      if (!item.commits.length) return;
+      if (!temp) {
+        temp = fs.mkdtempSync(state(home, 'merge-'));
+        source = path.join(temp, 'stack');
         git(root, 'worktree', 'add', '--detach', source, before);
-        for (const item of incoming) merge(source, item);
       }
+      merge(source, item);
+    }
+    try {
+      const tracking = git(root, 'for-each-ref', '--format=%(upstream:remotename) %(upstream:remoteref)', 'refs/heads/' + branch);
+      if (tracking) integrate('own', ...tracking.split(' '));
+      else if (git(root, 'remote').split('\n').includes('origin')) integrate('own', 'origin', 'refs/heads/' + branch);
+      // The personal remote may itself change the address of the layer below.
+      const { view } = resolveStack(source, machine, root);
+      const from = view.layers.find(layer => layer.active && layer.editable && layer.from)?.from;
+      if (from) integrate('from', from, 'HEAD');
       const result = plan(root, home, source);
       result.view.incoming = incoming;
       const tree = git(source, 'rev-parse', 'HEAD^{tree}');
@@ -99,7 +108,7 @@ export function update(root, home, options = {}) {
         if (head(root) !== before || dirty(root) || git(root, 'branch', '--show-current') !== branch) {
           throw Error('Checkout changed. Preview update again.');
         }
-        if (changes) git(root, 'merge', '--ff-only', '--no-overwrite-ignore', head(source));
+        if (temp) git(root, 'merge', '--ff-only', '--no-overwrite-ignore', head(source));
       });
     } finally {
       if (temp) {

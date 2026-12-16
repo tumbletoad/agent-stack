@@ -93,7 +93,10 @@ function inventory(home, view, states) {
     for (const child of fs.readdirSync(dir, { withFileTypes: true })) {
       if (child.isFile() || child.name.startsWith('.')) continue;
       const key = name + '/' + child.name;
-      if (!states.has(key)) view.outside.push({ name: child.name, path: key, link: child.isSymbolicLink() });
+      if (states.has(key)) continue;
+      if (child.isSymbolicLink() || child.isDirectory() && stat(path.join(dir, child.name, 'SKILL.md'))) {
+        view.outside.push({ name: child.name, path: key, link: child.isSymbolicLink() });
+      }
     }
   }
   for (const row of view.skills) {
@@ -117,6 +120,7 @@ export function plan(root, home, source = root) {
   const machine = machineFor(root, home);
   const stack = resolveStack(source, machine, root);
   const { view } = stack;
+  if (machine && view.owner !== 'personal') throw Error('Registered checkout is missing its personal layer');
   view.registered = !!machine;
   view.homes = providers(home, machine?.homes);
   view.changes = [];
@@ -132,23 +136,26 @@ export function plan(root, home, source = root) {
     folded.add(key);
     const current = snapshot(inside(home, name, true));
     const previous = last[name], next = wanted.get(name);
-    const before = signature(current);
     const entry = next?.body != null || previous?.block != null;
-    const { item, block, conflict, append } = entry ? instruction(current, previous, next?.body, name)
-      : { item: next?.item ?? null, conflict: previous ? before !== previous.hash && before !== signature(next?.item)
-        && 'edited after installation' : before && 'outside the stack' };
-    const after = signature(item);
-    if (next) targets[name] = { hash: after, block, item };
+    const target = entry ? instruction(current, previous, next?.body, name) : { item: next?.item ?? null };
+    const { item, block, append } = target;
+    const before = signature(current, true), after = signature(item, true);
+    let conflict = target.conflict;
+    if (!entry && !previous && current) conflict = 'outside the stack';
+    if (!entry && previous && before !== previous.hash && before !== after) conflict = 'edited after installation';
     const action = conflict ? 'conflict' : before === after ? 'installed'
       : !after ? 'remove' : before ? 'replace' : 'add';
+    if (next) targets[name] = { hash: after, block, item: action === 'installed' ? current : item };
     states.set(name, action);
     if (action === 'installed' && next) continue;
     if (conflict) view.conflicts.push({ path: name, reason: conflict, canAppend: !!append });
     view.changes.push({ path: name, action });
-    writes.push({ path: name, before, item, append });
+    writes.push({ path: name, before: signature(current), item, append });
   }
   inventory(home, view, states);
-  const approval = digest(json([root, machine, view.conflicts, Object.values(targets).map(t => t.hash), view.checks, writes.map(w => [w.path, w.before, signature(w.item)])]));
+  const approval = digest(json([root, machine, view.conflicts, view.checks,
+    Object.entries(targets).map(([name, target]) => [name, target.hash]),
+    writes.map(w => [w.path, w.before, signature(w.item)])]));
   return { view, writes, targets, approval };
 }
 

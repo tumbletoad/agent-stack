@@ -17,14 +17,16 @@ export function check({ view, root, entry, guides, content, files: versions }, r
         miss('missing ' + name + '/' + file);
       }
     }
-    for (const [, name] of body.matchAll(/\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\*\*/g)) {
-      if (name.includes('-') || rows.has(name) || name === 'swarm') dependency(name);
+    for (const [, name, label] of body.matchAll(/\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\*\*(\s+skill\b)?/g)) {
+      if (rows.has(name) || name.includes('-') || label) dependency(name);
     }
     for (const [, ref] of body.matchAll(/\{\{skills\}\}\/([\w./-]+)/g)) {
       const [name, ...tail] = ref.split('/');
       dependency(name, tail.join('/'));
     }
     const refs = new Set();
+    for (const [ref] of body.matchAll(/\{\{(?:layer|stack)\}\}\/[\w./-]+/g)) refs.add(ref.replace(/\.$/, ''));
+    for (const [, ref] of body.matchAll(/\b(?:run|read|see|open)\s+`([\w-]+\.[\w-]+)`/gi)) refs.add(ref);
     for (const [ref] of body.matchAll(/(?<![\w./~:-])(?:\.\.\/)+(?:[\w.-]+\/)*[\w.-]*/g)) refs.add(ref);
     for (const [, ref] of body.matchAll(/`((?:\{\{(?:layer|stack)\}\}\/)?[\w.-]+(?:\/[\w.-]+)*\/?)`/g)) {
       if (/^(?:\{\{|\.\/|roles\/|playbooks\/|scripts\/|references\/|assets\/)/.test(ref)
@@ -39,9 +41,10 @@ export function check({ view, root, entry, guides, content, files: versions }, r
         if (name === '..' || name === '.') miss(ref + ' leaves skills. Use {{layer}}');
         else dependency(name, tail.join('/'));
       } else {
-        const target = local.startsWith('{{stack}}/') ? local.slice(10)
-          : path.posix.join(layer, local.replace(/^\{\{layer\}\}\//, ''));
-        if (!stat(inside(root, target))) miss(ref);
+        const global = local.startsWith('{{stack}}/');
+        const target = path.posix.normalize(local.replace(/^\{\{(?:stack|layer)\}\}\//, ''));
+        if (target.startsWith('../') || target === '..') miss(ref + ' leaves the layer');
+        else if (!stat(inside(global ? root : path.join(root, layer), target))) miss(ref);
       }
     }
   }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { atomic, digest, inside, json, mkdir, read, stat } from './files.mjs';
+import { atomic, blob, digest, inside, json, mkdir, read, stat } from './files.mjs';
 
 export const state = (home, name) => inside(home, '.agent-stack/' + name);
 export const load = (home, name) => {
@@ -62,11 +62,16 @@ export function snapshot(file) {
   return { children };
 }
 
-export function signature(item) {
+// Ignore checkout line endings when comparing Markdown. The journal always
+// uses exact bytes so an external edit cannot slip through recovery.
+export function signature(item, compare = false, name = '') {
   if (!item) return null;
   if (item.link != null) return 'link:' + item.link;
-  if (item.bytes) return digest(item.bytes) + ':' + (process.platform === 'win32' ? 0 : item.mode & 0o111);
-  return digest(json([...item.children.keys()].sort().map(key => [key, signature(item.children.get(key))])));
+  if (item.bytes) {
+    const hash = compare && /\.md$/i.test(name) ? blob(item.bytes) : digest(item.bytes);
+    return hash + ':' + (process.platform === 'win32' ? 0 : item.mode & 0o111);
+  }
+  return digest(json([...item.children.keys()].sort().map(key => [key, signature(item.children.get(key), compare, key)])));
 }
 
 function writeTree(file, item) {

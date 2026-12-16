@@ -45,7 +45,7 @@ test('install renders Markdown only, keeps binary files and modes, and is revers
   assert.equal(read(skill + '/bin/tool'), '{{name}}');
   if (process.platform !== 'win32') assert.ok(stat(skill + '/bin/tool').mode & 0o111);
   assert.equal(fs.realpathSync(target('.claude-2/skills/hello')), skill);
-  for (const file of ['.claude/CLAUDE.md', '.gemini/AGENTS.md', '.codex/AGENTS.md', '.grok/GROK.md', '.cursor/rules/agent-stack.mdc']) {
+  for (const file of ['.claude/CLAUDE.md', '.gemini/AGENTS.md', '.codex/AGENTS.md', '.grok/AGENTS.md', '.cursor/rules/agent-stack.mdc']) {
     const body = read(target(file));
     assert.ok(body.indexOf('/base/guide.md') < body.indexOf('/personal/guide.md'));
     assert.ok(body.includes(slash(skill) + '/SKILL.md'));
@@ -73,12 +73,14 @@ test('legacy junctions and unmarked instructions need individual choices and res
     fs.symlinkSync(target('.claude/skills'), target(user + '/skills'), 'junction');
   }
   put('../.codex/AGENTS.md', 'old installer\r\n');
+  put('../.cursor/rules/older.mdc', 'Read old/skills/base-agent/SKILL.md');
+  put('../.cursor/rules/user.mdc', 'personal');
   put('../.claude/CLAUDE.md', 'keep me\n');
   const before = preview();
-  assert.equal(before.conflicts.length, 4);
+  assert.equal(before.conflicts.length, 5);
   assert.ok(before.outside.some(s => s.name === 'other'));
   assert.ok(yes().blocked);
-  const replace = ['.agents/skills/hello', '.codex/AGENTS.md', '.claude/skills/hello'];
+  const replace = ['.cursor/rules/older.mdc', '.agents/skills/hello', '.codex/AGENTS.md', '.claude/skills/hello'];
   assert.ok(yes({ replace }).blocked);
   assert.equal(read(target('.codex/AGENTS.md')), 'old installer\r\n');
   assert.ok(yes({ replace, append: ['.claude/CLAUDE.md'] }).installed);
@@ -92,6 +94,8 @@ test('legacy junctions and unmarked instructions need individual choices and res
   assert.equal(fs.realpathSync(target('.agents/skills/hello')), at('older/hello'));
   assert.equal(read(target('.claude-3/skills/hello/extra')), 'user edit');
   assert.equal(read(target('.codex/AGENTS.md')), 'old installer\r\n');
+  assert.equal(read(target('.cursor/rules/older.mdc')), 'Read old/skills/base-agent/SKILL.md');
+  assert.equal(read(target('.cursor/rules/user.mdc')), 'personal');
   assert.equal(read(target('.claude/CLAUDE.md')), 'keep me\n');
 });
 
@@ -101,6 +105,9 @@ test('stale approvals, edited installs and malformed markers cannot overwrite ne
   skill('hello', 'changed');
   assert.ok(yes().stale);
   assert.ok(yes().installed);
+  const installed = target('.agents/skills/hello/SKILL.md');
+  fs.writeFileSync(installed, read(installed).replaceAll('\n', '\r\n'));
+  assert.deepEqual(preview().changes, []);
   const entry = target('.codex/AGENTS.md');
   const block = read(entry).replaceAll('\n', '\r\n');
   fs.writeFileSync(entry, 'before\r\n' + block + 'after\n');

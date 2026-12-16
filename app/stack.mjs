@@ -30,8 +30,12 @@ function show(view) {
     for (const commit of item.commits) console.log(' ', commit);
   }
   for (const s of view.skills ?? []) for (const o of s.overrides) console.log('Review', o.layer, s.name + '/' + o.path);
-  for (const c of view.changes ?? []) console.log(c.action, c.path);
-  for (const c of view.conflicts ?? []) console.log(c.reason, '--replace', c.path, c.canAppend ? 'or --append ' + c.path : '');
+  if (!view.installed) {
+    for (const c of view.changes ?? []) console.log(c.action, c.path);
+    for (const c of view.conflicts ?? []) console.log(c.reason, '--replace', c.path, c.canAppend ? 'or --append ' + c.path : '');
+    if (view.blocked) console.error('Nothing installed. Choose an action for each conflict.');
+    if (!view.changes?.length && !view.checks.length) console.log('No install changes.');
+  }
   for (const error of view.checks) console.error('Check failed:', error);
   if (view.stale) console.error('Preview missing or changed. Check this preview before running --yes again.');
   if (view.installed) console.log(view.backup ? 'Installed. Backup in ' + view.backup : 'Already up to date.');

@@ -92,11 +92,14 @@ test('from preserves both root docs, changes after preview need fresh approval a
   const { clone, cli, git, put, get, advance, has } = repository(t);
   clone();
   cli(0, 'setup');
+  put('README.md', 'partly staged');
+  git('add', 'README.md');
   put('README.md', 'my readme');
   put('AGENTS.md', 'my instructions');
   advance('Incoming docs', { 'README.md': 'remote', 'AGENTS.md': 'remote', 'base/a': 'one' });
   cli(0, 'update');
   const saved = git('rev-parse', 'HEAD');
+  assert.equal(git('show', 'HEAD^:README.md'), 'partly staged');
   const moved = advance('Moved', { 'base/a': 'two' });
   assert.ok(cli(2, 'update', '--yes').includes(moved));
   assert.equal(git('rev-parse', 'HEAD'), saved);
@@ -152,4 +155,41 @@ test('no Git identity, unavailable from, and no upstream', t => {
   cli(0, 'update', '--yes');
   assert.match(get('../.agents/skills/greeting/SKILL.md'), /hello/);
   assert.deepEqual(status().changes, []);
+});
+
+test('a base clone becomes personal and registration stays local to the checkout', t => {
+  const { at, clone, cli, git, put, get, status, has, upstream, run, home } = repository(t);
+  clone();
+  mkdir(at('../.claude'));
+  cli(0, 'setup', '--home', '.codex');
+  assert.equal(git('remote'), '');
+  assert.equal(JSON.parse(get('personal/layer.json')).from, upstream);
+  assert.equal(status().homes.find(h => h.home === '.claude').registered, false);
+  assert.ok(status().layers.find(l => l.name === 'base').editable === false);
+  run(home, process.execPath, [path.join(upstream, 'app/stack.mjs'), 'apply', '--yes'], 1);
+  assert.ok(!has('../.agents'));
+  put('personal/layer.json', '{');
+  assert.match(JSON.parse(cli(2, 'status', '--json')).checks.join(), /layer.json/);
+  cli(1, 'apply', '--yes');
+  assert.ok(!has('../.agents'));
+});
+
+test('an update can combine the personal remote and the stack below it', t => {
+  const { root, home, at, git, cli, get, commit, layer, run, put, clone, advance } = repository(t);
+  const base = at('../underlying');
+  git('clone', '-q', root, base);
+  layer('personal', { on: 'base', from: '../obsolete' });
+  commit('Private layer');
+  clone();
+  cli(0, 'setup');
+  advance('Shared personal edit', { 'personal/guide.md': 'facts from home',
+    'personal/layer.json': json({ on: 'base', from: base }) });
+  put('../underlying/base/skills/greeting/SKILL.md', 'underlying update');
+  run(home, 'git', ['-C', base, 'commit', '-qam', 'Change greeting']);
+  const summary = cli(0, 'update');
+  assert.match(summary, /Shared personal edit/);
+  assert.match(summary, /from [0-9a-f]+ greeting/);
+  cli(0, 'update', '--yes');
+  assert.equal(get('../.agents/skills/greeting/SKILL.md'), 'underlying update');
+  assert.equal(get('personal/guide.md'), 'facts from home');
 });
