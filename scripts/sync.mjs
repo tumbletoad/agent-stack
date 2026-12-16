@@ -64,13 +64,14 @@ function backupPath(target) {
   return dest;
 }
 
-// Skills come from every layer. A later layer replaces a skill of the same name.
+// Skills come from the real folders of every layer. A later layer replaces a skill of the same name.
 const layers = (manifest.layers ?? ['.']).map(dir => path.resolve(stack, dir, 'skills'));
 const skills = new Map();
 for (const root of layers) {
   if (!fs.existsSync(root)) fail(`Missing layer ${root}. Clone that stack first.`);
-  for (const name of fs.readdirSync(root)) {
-    if (fs.existsSync(path.join(root, name, 'SKILL.md'))) skills.set(name, path.join(root, name));
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const dir = path.join(root, entry.name);
+    if (entry.isDirectory() && fs.existsSync(path.join(dir, 'SKILL.md'))) skills.set(entry.name, dir);
   }
 }
 const rules = manifest.skills ?? {};
