@@ -1,0 +1,18 @@
+.paths { display: flex; gap: 12px; background: var(--inset); border-bottom: 1px solid var(--line); color: var(--sub); padding: 5px 14px; font-size: 12px }
+.paths code { flex: 1; min-width: 0; user-select: all }
+textarea, pre { margin: 0; padding: 10px 14px; flex: 1; overflow: auto; tab-size: 4; color: var(--ink); background: var(--card); font: 13px/1.48 var(--mono) }
+textarea { width: 100%; border: 0; resize: none; min-height: 0 }
+textarea:focus { outline-offset: -2px }
+.refs { max-height: 18vh; overflow-y: auto; border-top: 1px solid var(--line); font-size: 12px }
+.compare { display: flex; min-height: 0; flex: 1 }
+section { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line) }
+section strong { background: var(--soft); padding: 5px 14px }
+pre { padding-inline: 12px }
+.compare:has(textarea) pre { white-space: pre-wrap; overflow-wrap: anywhere }
+pre span { display: block; min-width: 100%; width: max-content }
+.added { background: var(--gwh); color: var(--green) }
+.removed { background: var(--rwh); color: var(--red) }
+@media (max-width: 680px) {
+  .paths { padding-inline: 9px; gap: 6px; font-size: 11px }
+  textarea, pre { padding: 6px; font-size: 12px }
+}

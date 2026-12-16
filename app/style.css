@@ -17,7 +17,7 @@ body {
   height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
   font: 13px/1.35 var(--sans); overflow: hidden;
 }
-header, nav, .bar, footer, label, .actions, .tags { display: flex; align-items: center }
+header, nav, .bar, footer, label, .actions { display: flex; align-items: center }
 header, footer, .bar { flex: none; gap: 10px; padding: 6px 14px; background: var(--card); border-bottom: 1px solid var(--line) }
 header { padding-block: 0; gap: 26px }
 header > strong { font-size: 15px; letter-spacing: -.3px; white-space: nowrap }
@@ -51,69 +51,23 @@ body[aria-busy] { cursor: progress }
 nav button { padding: 11px 12px 9px; color: var(--sub); border-bottom: 2px solid transparent; border-radius: 0 }
 nav [aria-current] { border-color: var(--blue); color: var(--blue) }
 .count { font: 12px var(--mono); background: var(--soft); border-radius: 4px; margin-left: 6px; padding: 1px 5px }
-.search { width: min(32vw, 360px); background: var(--bg) }
-.muted, .description, .Off, .Outside { color: var(--sub) }
+.muted { color: var(--sub) }
 .scroll { flex: 1; overflow: auto; background: var(--inset) }
 table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; background: var(--card) }
 th, td { padding: 4px 12px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere }
 th { font-size: 12px; font-weight: 600; color: var(--sub); background: var(--soft); white-space: nowrap }
-th .link { color: inherit; font-weight: inherit }
 tbody tr:hover, tr:focus-within { background: var(--inset) }
-td code, .name { font: 12.5px var(--mono) }
+td code { font: 12.5px var(--mono) }
 code, #message, strong { overflow-wrap: anywhere }
 code, pre, textarea { font-family: var(--mono) }
-.grid { table-layout: fixed }
-.grid th { position: sticky; top: 0; z-index: 1; height: 27px }
-.grid th, .grid td { padding: 2px 9px }
-.grid td { height: 26px; vertical-align: middle; white-space: nowrap }
-.grid th:nth-child(1) { width: 25% }
-.grid th:nth-child(3) { width: 20% }
-.grid th:nth-child(4) { width: 76px }
-.grid th:nth-child(5) { width: 69px }
-.grid th:nth-child(6) { width: 90px }
-.grid th:nth-child(7) { width: 55px }
-.grid td:nth-child(5), .grid th:nth-child(5), .grid td:last-child, .grid th:last-child { text-align: center }
-.grid td:first-child, .grid th:first-child { padding-left: 14px }
-.name, .description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.name { color: var(--ink); text-align: left }
-.name:hover { color: var(--blue) }
-.tags { gap: 4px; flex-wrap: wrap }
 .tag { background: var(--soft); color: var(--sub); font-size: 11.5px; border-radius: 3px; padding: 1px 5px; white-space: normal; max-width: 100% }
-.active { background: var(--wash); color: var(--blue); font-weight: 650 }
-.Installed { color: var(--green) }
-.Review, .Changed { color: var(--amber) }
+.Review { color: var(--amber) }
 .Conflict { color: var(--red) }
-.New { color: var(--teal) }
-.switch { width: 27px; height: 15px; min-height: 0; border-radius: 10px; padding: 2px; background: var(--quiet); border: 0; vertical-align: middle }
-.switch::before { content: ''; display: block; background: white; border-radius: 50%; width: 11px; height: 11px }
-.switch[aria-checked=true]::before { margin-left: auto }
-.switch[aria-checked=true], .switch[aria-checked=true]:hover:not(:disabled) { background: var(--brand) }
-.switch:hover:not(:disabled) { background: var(--quiet); filter: brightness(1.16) }
-.switch:focus-visible { outline-offset: 2px }
-.paths { display: flex; gap: 12px; background: var(--inset); border-bottom: 1px solid var(--line); color: var(--sub); padding: 5px 14px; font-size: 12px }
-.paths code { flex: 1; min-width: 0; user-select: all }
-textarea, pre { margin: 0; padding: 10px 14px; flex: 1; overflow: auto; tab-size: 4; color: var(--ink); background: var(--card); font: 13px/1.48 var(--mono) }
-textarea { width: 100%; border: 0; resize: none; min-height: 0 }
-textarea:focus { outline-offset: -2px }
-.refs { max-height: 18vh; overflow-y: auto; border-top: 1px solid var(--line); font-size: 12px }
-.compare { display: flex; min-height: 0; flex: 1 }
-section { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line) }
-section strong { background: var(--soft); padding: 5px 14px }
-pre { padding-inline: 12px }
-.compare:has(textarea) pre { white-space: pre-wrap; overflow-wrap: anywhere }
-pre span { display: block; min-width: 100%; width: max-content }
-.added { background: var(--gwh); color: var(--green) }
-.removed { background: var(--rwh); color: var(--red) }
 .settings td:nth-child(2) { width: 35% }
 .settings input { width: 100%; min-width: 170px }
 .settings td:last-child, .targets td:first-child { width: 1%; white-space: nowrap }
 .targets th:first-child { min-width: 105px }
 ul { padding: 8px 32px; overflow-wrap: anywhere }
-@media (max-width: 960px) {
-  .grid th:nth-child(1) { width: 31% }
-  .grid th:nth-child(3) { width: 25% }
-  .grid :is(th,td):is(:nth-child(4),:nth-child(5)) { display: none }
-}
 @media (max-width: 680px) {
   header { gap: 0; padding: 0 6px; flex-wrap: wrap }
   header > strong { font-size: 13px; padding: 5px }
@@ -121,23 +75,12 @@ ul { padding: 8px 32px; overflow-wrap: anywhere }
   nav button { padding: 7px 4px; font-size: 12px }
   .count { margin-left: 3px; padding: 1px 3px }
   #theme { padding: 0 6px; min-height: 23px }
-  .bar, .paths, footer { padding-inline: 9px; gap: 6px }
+  .bar, footer { padding-inline: 9px; gap: 6px }
   .bar select { max-width: 55vw }
-  .search { width: 40%; flex: 1 }
-  .grid :is(th,td):is(:nth-child(2),:nth-child(6)) { display: none }
-  .grid th:nth-child(1) { width: 52% }
-  .grid th:nth-child(3) { width: auto }
-  .grid th:last-child { width: 43px }
-  .grid td, .grid th, .grid td:first-child, .grid th:first-child { padding: 4px 6px }
-  .grid td { height: 33px }
   .tag { padding: 1px 4px; font-size: 11px }
-  .tags { gap: 2px }
-  .name { font-size: 12px }
   table:not(.grid) :is(td,th) { padding: 4px 6px; white-space: normal; min-width: 74px }
   .settings td:nth-child(2) { min-width: 180px }
-  .paths { font-size: 11px }
   .bar .link { white-space: normal; overflow-wrap: anywhere }
-  textarea, pre { padding: 6px; font-size: 12px }
   .actions { flex-wrap: wrap }
   footer { font-size: 11px; white-space: nowrap }
 }

@@ -1,0 +1,46 @@
+.search { width: min(32vw, 360px); background: var(--bg) }
+.description, .Off, .Outside { color: var(--sub) }
+th .link { color: inherit; font-weight: inherit }
+.name { font: 12.5px var(--mono) }
+.grid { table-layout: fixed }
+.grid th { position: sticky; top: 0; z-index: 1; height: 27px }
+.grid th, .grid td { padding: 2px 9px }
+.grid td { height: 26px; vertical-align: middle; white-space: nowrap }
+.grid th:nth-child(1) { width: 25% }
+.grid th:nth-child(3) { width: 20% }
+.grid th:nth-child(4) { width: 76px }
+.grid th:nth-child(5) { width: 69px }
+.grid th:nth-child(6) { width: 90px }
+.grid th:nth-child(7) { width: 55px }
+.grid td:nth-child(5), .grid th:nth-child(5), .grid td:last-child, .grid th:last-child { text-align: center }
+.grid td:first-child, .grid th:first-child { padding-left: 14px }
+.name, .description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.name { color: var(--ink); text-align: left }
+.name:hover { color: var(--blue) }
+.tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
+.active { background: var(--wash); color: var(--blue); font-weight: 650 }
+.Installed { color: var(--green) }
+.Changed { color: var(--amber) }
+.New { color: var(--teal) }
+.switch { width: 27px; height: 15px; min-height: 0; border-radius: 10px; padding: 2px; background: var(--quiet); border: 0; vertical-align: middle }
+.switch::before { content: ''; display: block; background: white; border-radius: 50%; width: 11px; height: 11px }
+.switch[aria-checked=true]::before { margin-left: auto }
+.switch[aria-checked=true], .switch[aria-checked=true]:hover:not(:disabled) { background: var(--brand) }
+.switch:hover:not(:disabled) { background: var(--quiet); filter: brightness(1.16) }
+.switch:focus-visible { outline-offset: 2px }
+@media (max-width: 960px) {
+  .grid th:nth-child(1) { width: 31% }
+  .grid th:nth-child(3) { width: 25% }
+  .grid :is(th,td):is(:nth-child(4),:nth-child(5)) { display: none }
+}
+@media (max-width: 680px) {
+  .search { width: 40%; flex: 1 }
+  .grid :is(th,td):is(:nth-child(2),:nth-child(6)) { display: none }
+  .grid th:nth-child(1) { width: 52% }
+  .grid th:nth-child(3) { width: auto }
+  .grid th:last-child { width: 43px }
+  .grid td, .grid th, .grid td:first-child, .grid th:first-child { padding: 4px 6px }
+  .grid td { height: 33px }
+  .tags { gap: 2px }
+  .name { font-size: 12px }
+}
