@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { Worker, parentPort, workerData } from 'node:worker_threads';
 import { createServer } from 'node:http';
 import { apply, change, status } from './install.mjs';
 import { layers, tops } from './layers.mjs';
@@ -15,6 +16,19 @@ const assets = new Map([
   ...['page', 'app', 'ui', 'visual', 'overview', 'skills', 'settings', 'changes', 'editor', 'tree', 'diff']
     .map(name => ['/' + name + '.js', [name + '.js', 'text/javascript']]),
 ]);
+
+// The synchronous Git calls in a preview must not stall saves or local installs.
+if (workerData?.checkUpdates) {
+  parentPort.postMessage(update(workerData.root, workerData.home, { expected: null }));
+}
+
+function checkUpdates(root, home) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { checkUpdates: true, root, home } });
+    worker.once('message', resolve);
+    worker.once('error', reject);
+  });
+}
 
 function dispatch(root, home, request) {
   const { op, variant, layer, skill, file, source, overrides, expected, replace = [], append = [] } = request;
@@ -44,6 +58,7 @@ function dispatch(root, home, request) {
       return restore(home, expected);
     case 'apply': case 'update':
       if (!Array.isArray(replace) || !Array.isArray(append)) throw Error('Invalid conflict choices');
+      if (op === 'update' && !expected) return checkUpdates(root, home);
       return (op === 'update' ? update : apply)(root, home, { expected: expected ?? null, yes: !!expected, replace, append });
     default: throw Error('Unknown command');
   }
@@ -75,7 +90,7 @@ export async function serve(root, home, variant) {
         if (size > 8 * 1024 * 1024) return res.writeHead(413).end('{"error":"Request too large"}');
         chunks.push(chunk);
       }
-      const result = dispatch(root, home, { variant, ...JSON.parse(Buffer.concat(chunks)) });
+      const result = await dispatch(root, home, { variant, ...JSON.parse(Buffer.concat(chunks)) });
       res.end(JSON.stringify(result ?? null));
     } catch (error) {
       res.writeHead(400).end(JSON.stringify({ error: error.message }));

@@ -75,7 +75,7 @@ test('real CLI from the repository base through both company variants to a perso
   const preview = cli(0, 'update');
   assert.match(preview, /Review personal company-tool\/SKILL.md/);
   assert.ok(preview.includes(next));
-  assert.equal(git('status', '--porcelain'), '');
+  assert.match(git('status', '--porcelain'), /personal/);
   assert.notEqual(get('company/skills/company-tool/SKILL.md'), 'new original');
   cli(0, 'update', '--yes');
   assert.equal(get('company/skills/company-tool/SKILL.md'), 'new original');
@@ -88,7 +88,7 @@ test('real CLI from the repository base through both company variants to a perso
   assert.ok(!has('../.agents/skills/company-tool/extra.md'));
 });
 
-test('from preserves both root docs, changes after preview need fresh approval and conflicts leave no merge', t => {
+test('preview preserves branch, index and files, rejects stale approvals and keeps both root docs', t => {
   const { clone, cli, git, put, get, advance, has } = repository(t);
   clone();
   cli(0, 'setup');
@@ -97,14 +97,25 @@ test('from preserves both root docs, changes after preview need fresh approval a
   put('README.md', 'my readme');
   put('AGENTS.md', 'my instructions');
   advance('Incoming docs', { 'README.md': 'remote', 'AGENTS.md': 'remote', 'base/a': 'one' });
+  put('personal/note.txt', 'untracked');
+  const snapshot = () => ({
+    branch: git('symbolic-ref', 'HEAD'), head: git('rev-parse', 'HEAD'),
+    staged: git('show', ':README.md'), index: fs.readFileSync(path.join(git('rev-parse', '--absolute-git-dir'), 'index')),
+    readme: get('README.md'), instructions: get('AGENTS.md'), note: get('personal/note.txt'),
+  });
+  const saved = snapshot();
   cli(0, 'update');
-  const saved = git('rev-parse', 'HEAD');
-  assert.equal(git('show', 'HEAD^:README.md'), 'partly staged');
+  assert.deepEqual(snapshot(), saved);
+  put('personal/note.txt', 'later');
+  assert.ok(JSON.parse(cli(2, 'update', '--yes', '--json')).stale);
+  assert.deepEqual(snapshot(), { ...saved, note: 'later' });
+  assert.ok(!has('../.agents/skills/greeting'));
   const moved = advance('Moved', { 'base/a': 'two' });
   assert.ok(cli(2, 'update', '--yes').includes(moved));
-  assert.equal(git('rev-parse', 'HEAD'), saved);
+  assert.deepEqual(snapshot(), { ...saved, note: 'later' });
   assert.ok(!has('base/a'));
   cli(0, 'update', '--yes');
+  assert.equal(git('show', 'HEAD^1^:README.md'), 'partly staged');
   assert.equal(get('README.md'), 'my readme');
   assert.equal(get('AGENTS.md'), 'my instructions');
   assert.equal(get('base/a'), 'two');
@@ -112,7 +123,7 @@ test('from preserves both root docs, changes after preview need fresh approval a
   advance('Conflict', { 'base/a': 'theirs' });
   cli(1, 'update');
   assert.equal(get('base/a'), 'mine');
-  assert.equal(git('status', '--porcelain'), '');
+  assert.match(git('status', '--porcelain'), /base\/a/);
   assert.ok(!has('.git/MERGE_HEAD'));
   assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1);
 });
@@ -122,15 +133,17 @@ test('second machine keeps its own remote, fast forwards and merges divergence w
   clone();
   cli(0, 'setup');
   assert.equal(git('remote', 'get-url', 'origin'), upstream);
+  const original = git('rev-parse', 'origin/main');
   const remote = advance('Ahead', { 'personal/guide.md': 'remote facts' });
   cli(0, 'update');
+  assert.equal(git('rev-parse', 'origin/main'), original);
   cli(0, 'update', '--yes');
   assert.equal(git('rev-parse', 'HEAD'), remote);
   put('personal/local', 'mine');
   assert.deepEqual(status().layers.find(l => l.name === 'personal').uncommitted, ['local']);
   advance('Other branch', { 'personal/more': 'remote' });
   cli(0, 'update');
-  assert.equal(status().layers.find(l => l.name === 'personal').unpushed, 1);
+  assert.equal(status().layers.find(l => l.name === 'personal').unpushed, 0);
   cli(0, 'update', '--yes');
   assert.equal(get('personal/local'), 'mine');
   assert.equal(get('personal/more'), 'remote');
@@ -143,18 +156,17 @@ test('no Git identity, unavailable from, and no upstream', t => {
   clone();
   cli(0, 'setup');
   cli(0, 'update');
-  assert.match(git('log', '-1', '--format=%ae'), /@.*invalid$/);
+  assert.match(git('status', '--porcelain'), /personal/);
   assert.equal(git('config', '--list').includes('user.email='), false);
   assert.ok(has('personal/layer.json'));
   assert.ok(!has('../.agents/skills/greeting'));
-  git('config', 'user.name', 'Test User');
-  git('config', 'user.email', 'test@example.invalid');
   put('personal/layer.json', json({ on: 'base', from: '../does-not-exist' }));
   cli(1, 'update');
-  assert.equal(git('status', '--porcelain'), '');
+  assert.match(git('status', '--porcelain'), /personal/);
   put('personal/layer.json', json({ on: 'base' }));
   cli(0, 'update');
   cli(0, 'update', '--yes');
+  assert.match(git('log', '-1', '--format=%ae'), /@.*invalid$/);
   assert.match(get('../.agents/skills/greeting/SKILL.md'), /hello/);
   assert.deepEqual(status().changes, []);
 });

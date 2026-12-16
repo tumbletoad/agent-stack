@@ -214,7 +214,8 @@ export function plan(root, home, source = root, variant) {
     states.set(name, action);
     if (action === 'installed' && next) continue;
     if (conflict) view.conflicts.push({ path: name, reason: conflict, canAppend: !!append });
-    view.changes.push({ path: name, action });
+    const skill = entry ? undefined : name.split('/').at(-1);
+    view.changes.push({ path: name, action, skill, removing: !next });
     writes.push({ path: name, before: signature(current), item, append });
   }
   inventory(home, view, states);
@@ -229,7 +230,9 @@ export function status(root, home, { variant } = {}) {
     const { view, approval, adopt } = plan(root, home, root, variant);
     view.approval = approval;
     view.adopt = adopt;
-    view.backupId = view.registered ? load(home, 'installed.json')?.id : null;
+    const record = view.registered && load(home, 'installed.json');
+    view.backupId = record?.id ?? null;
+    if (view.backupId) view.installedAt = record.time ?? stat(state(home, 'installed.json')).mtimeMs;
     if (load(home, 'pending.json')) view.checks.push('Interrupted install. Run apply to recover.');
     counts(root, view);
     return view;

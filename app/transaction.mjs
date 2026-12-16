@@ -147,7 +147,7 @@ export function install(home, changes, targets, adopt = false) {
     writeTree(copy, item);
     installed[name] = { hash, block };
   }
-  const record = { bytes: Buffer.from(json({ id, targets: installed })), mode: 0o600 };
+  const record = { bytes: Buffer.from(json({ id, time: Date.now(), targets: installed })), mode: 0o600 };
   const writes = [...changes, { path: manifest, before: signature(snapshot(state(home, 'installed.json'))), item: record }];
   const created = new Set();
   const journal = writes.map(({ path: name, before, item }, i) => {
