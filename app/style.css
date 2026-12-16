@@ -100,7 +100,7 @@ textarea:focus { outline-offset: -2px }
 section { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line) }
 section strong { background: var(--soft); padding: 5px 14px }
 pre { padding-inline: 12px }
-pre span { display: inline-block; vertical-align: top; min-width: 100% }
+pre span { display: block; min-width: 100%; width: max-content }
 .added { background: var(--gwh); color: var(--green) }
 .removed { background: var(--rwh); color: var(--red) }
 .settings td:nth-child(2) { width: 35% }
