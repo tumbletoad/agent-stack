@@ -26,9 +26,9 @@ Use Node 22 or newer and Git. Run `node app/stack.mjs` with a command from this 
 | Command | What it does |
 |---|---|
 | `status [--json] [--variant name]` | Show layers, settings, skills, provider homes, changes and checks |
-| `setup` | Register this clone. Choose a parent with `--variant name` and select homes with `--home .codex --home .claude` |
+| `setup` | Register this clone. Choose a parent with `--variant name` and select homes with `--home .codex --home .claude`. Name the tool for another folder, as in `--home claude=.work/claude` |
 | `apply [--json]` | Preview an install. Run again with `--yes` to install what you saw |
-| `update [--json]` | Commit pending edits locally, fetch and preview. Run again with `--yes` to merge and install. Nothing gets pushed |
+| `update [--json]` | Fetch and preview without changing anything. Run again with `--yes` to commit pending edits locally, merge and install. Nothing gets pushed |
 | `restore` | Undo the last install. Stops if a target changed since then |
 | `copy name[/file]` | Copy one file from below and mark it reviewed. Omit the file to import a whole outside skill |
 | `reviewed name` | Mark the skill's current originals as reviewed |

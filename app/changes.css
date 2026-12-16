@@ -1,4 +1,4 @@
-.changes-page { width: min(1180px, var(--page-width)); margin: 32px auto; overflow-wrap: anywhere }
+.changes-page { width: var(--page-width); margin: 32px auto; overflow-wrap: anywhere }
 .changes-page :is(.heading, h1, h2, .line, .choice, summary, .done) { display: flex; align-items: center; gap: 10px }
 .changes-page :is(h1, h2, label, .tag, summary) { white-space: nowrap }
 .changes-page :is(.heading > span, .line .tag, .review button) { margin-left: auto }

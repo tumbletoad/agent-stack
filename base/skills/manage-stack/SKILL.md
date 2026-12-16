@@ -14,12 +14,13 @@ A stack is one git repository with one folder per layer, such as `base/`, a comp
 | `node app/stack.mjs …` | Does |
 |---|---|
 | `status` | Shows the layers, skills, settings, and what needs attention. `--json` gives all of it. `errors` block an install, `checks` only inform |
-| `update` | Commits the owner's pending edits locally and shows what comes in. `--yes` merges and installs it. Nothing is pushed |
+| `update` | Shows what comes in and changes nothing. `--yes` commits the owner's pending edits locally, merges, and installs. Nothing is pushed |
 | `apply` | Shows what an install would change. `--yes` does it |
 | `restore` | Undoes the last install |
 | `copy <skill>/<file>` | Copies a file from a lower layer into the owner's layer. With only a skill name it takes in a skill from outside the stack |
 | `reviewed <skill>` | Records that the owner's version was compared with the current original |
-| `open` | Opens the page where the owner can look around and edit |
+| `open` | Opens the page where the owner can look around, edit, and install with one button |
+| `setup --home <tool>=<folder>` | Adds a provider folder that was not found. Name every other folder again with its own `--home`, because the list replaces the old one |
 
 - Edit only in the layers that `status` calls editable. Never edit an installed copy in `~/.agents/skills`.
 - `--yes` follows the owner's approval of what the command showed. A request such as "update my stack" covers an update without conflicts.
