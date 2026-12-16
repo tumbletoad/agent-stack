@@ -2,10 +2,11 @@ const $ = selector => document.querySelector(selector);
 const main = $('main'), footer = $('footer'), message = $('#message');
 const token = location.hash.slice(1);
 const tabs = ['Skills', 'Settings', 'Stack', 'Update', 'Install'];
-let view, variant, preview, route = { page: 'Skills' }, dirty = false, busy = false;
+let view, variant, preview, route = { page: 'Skills' }, dirty = false;
 const countOf = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
-let changedDuringRequest = false;
-main.addEventListener('input', () => { if (busy) changedDuringRequest = true; });
+let queue = Promise.resolve(), activity = 0, edited = false;
+main.addEventListener('input', () => { edited = true; });
+for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, () => { activity++; });
 let query = '', filter = '', sort = 'Skill', direction = 1, scroll = 0;
 const node = (tag, cls, ...children) => {
   const el = document.createElement(tag);
@@ -67,21 +68,20 @@ function warn(text) {
   message.textContent = text;
 }
 
-async function run(action) {
-  if (busy) return;
-  busy = true;
-  changedDuringRequest = false;
+// User actions run in order. A focus read can finish only while the page is idle.
+function run(action) {
+  activity++;
   document.body.setAttribute('aria-busy', 'true');
-  try {
-    await action();
-  } catch (error) {
+  const job = queue = queue.then(() => {
+    edited = false;
+    return action();
+  }).catch(error => {
     if (view) navigation();
     warn(error.message);
     if (!main.childElementCount) main.append(bar(button('Retry', () => refresh())));
-  } finally {
-    busy = false;
-    document.body.removeAttribute('aria-busy');
-  }
+  }).finally(() => {
+    if (queue === job) document.body.removeAttribute('aria-busy');
+  });
 }
 
 function navigation() {
@@ -106,22 +106,29 @@ async function go(next) {
   await refresh(next);
 }
 
-async function refresh(next = route, focus = false) {
+function originalLayer(row, path, layer) {
+  const sources = row?.files.find(f => f.path === path)?.layers ?? [];
+  return sources[sources.indexOf(layer) - 1];
+}
+
+async function refresh(next = route, focus) {
   const latest = await api('status');
+  if (focus && focus !== activity) return;
   if (latest.options) {
     if (dirty) return warn('Choose a variant after saving your edits.');
     main.replaceChildren(bar('Choose a variant', ...latest.options.map(name => button(name, () => choose(name)))));
     return;
   }
   if (!latest.layers) throw Error(latest.errors.join('\n'));
-  const detail = next.file ? await api('read', next) : null;
-  let other;
-  if (next.compare) {
-    other = await api('read', next.compare === '/reviewed' ? { ...next, reviewed: true } : { ...next, layer: next.compare });
-  }
-  if (changedDuringRequest) return;
+  const { skill, file, layer, compare } = next;
+  const source = compare === '/changes' ? originalLayer(latest.skills.find(s => s.name === skill), file, layer) : layer;
+  const detail = file && await api('read', { ...next, layer: source });
+  const other = compare && await api('read', compare.startsWith('/') ? { ...next, reviewed: true } : { ...next, layer: compare });
+  // Replacing a pressed button before release cancels its click.
+  while ($('button:active')) await new Promise(requestAnimationFrame);
+  if (focus ? focus !== activity : edited && dirty) return;
   if (focus && dirty) {
-    if (detail && detail.revision !== $('textarea')?.dataset.revision) warn('Changed on disk. Your unsaved text is still here.');
+    if (detail && detail.revision !== main.dataset.revision) $('textarea').showDisk(detail);
     return;
   }
   if (focus && JSON.stringify(view) === JSON.stringify(latest) && (!detail ||
@@ -129,6 +136,7 @@ async function refresh(next = route, focus = false) {
   const list = $('.skills');
   if (list) scroll = list.scrollTop;
   const active = document.activeElement;
+  const control = active.getAttribute('aria-label');
   const cursor = focus && active === $('textarea') ? [active.selectionStart, active.selectionEnd, active.scrollTop] : null;
   view = latest;
   route = next;
@@ -137,15 +145,17 @@ async function refresh(next = route, focus = false) {
   navigation();
   main.dataset.revision = detail?.revision ?? '';
   main.dataset.other = other?.revision ?? '';
-  if (detail) fileView(detail, other);
+  if (detail) fileView(detail, other, source);
   else if (route.page === 'Skills') skills();
   else if (route.page === 'Settings') settings();
   else if (route.page === 'Stack') stack();
   else if (!view.registered) main.replaceChildren(bar('Only the checkout registered with setup can update or install.'));
   else if (route.page === 'Install') changes(view);
   else update();
+  if (control && active !== document.activeElement) {
+    main.querySelector(active.tagName + '[aria-label="' + CSS.escape(control) + '"]')?.focus({ preventScroll: true });
+  }
   if (cursor && $('textarea')) {
-    $('textarea').focus();
     $('textarea').setSelectionRange(cursor[0], cursor[1]);
     $('textarea').scrollTop = cursor[2];
   }
@@ -171,10 +181,22 @@ function state(s) {
   return ({ add: 'New', replace: 'Changed', conflict: 'Conflict', installed: 'Installed' })[s.state] ?? 'Absent';
 }
 
+async function switchSkill(name, value) {
+  const s = view.skills.find(row => row.name === name);
+  const key = JSON.stringify([view.variant, name]);
+  const previous = sessionStorage.getItem(key) ?? s.inherited;
+  value ??= s.enabled ? 'off' : (s.versions.includes(previous) ? previous : 'on');
+  await api('switch', { key: name, value, previous: s.rule });
+  if (value === 'off') sessionStorage.setItem(key, s.rule.value);
+  else sessionStorage.removeItem(key);
+  await refresh();
+}
+
 function tags(s) {
   if (s.path) return note('Outside');
-  return node('div', 'tags', view.layers.filter(l => s.layers.includes(l.name)).map(l => {
-    const active = l.name === s.layer && s.enabled;
+  const source = s.rule.value === 'on' ? s.versions.findLast(l => s.layers.includes(l)) : s.rule.value;
+  return node('div', 'tags', view.layers.filter(l => l.name === source || s.layers.includes(l.name)).map(l => {
+    const active = l.name === source;
     const tag = node('span', active ? 'tag active' : 'tag', l.name);
     if (active) tag.title = 'In use';
     return tag;
@@ -224,12 +246,7 @@ function skills() {
       description.title = s.description;
       const used = note(s.usedBy?.length ?? '–');
       used.title = s.usedBy?.join(', ') ?? '';
-      const toggle = s.path ? null : button('', async () => {
-        await api('switch', { key: s.name, value: s.enabled ? 'off' : 'on', previous: s.rule });
-        await refresh();
-        const switches = document.querySelectorAll('.skills [role=switch]');
-        Array.from(switches).find(el => el.getAttribute('aria-label') === s.name)?.focus({ preventScroll: true });
-      }, 'switch');
+      const toggle = s.path ? null : button('', () => switchSkill(s.name), 'switch');
       if (toggle) {
         toggle.setAttribute('role', 'switch');
         toggle.setAttribute('aria-label', s.name);
@@ -256,24 +273,28 @@ function links(title, names) {
   })];
 }
 
-function fileView(detail, other) {
+function fileView(detail, other, source) {
   const { page, skill, layer, file, outside, compare } = route;
   const row = view.skills.find(s => s.name === skill);
   const versions = row?.files.find(f => f.path === file);
   const layers = skill ? versions?.layers : view.guides;
   const editable = !outside && view.layers.some(l => l.name === layer && l.editable);
   const controls = bar(button('‹ ' + page, () => go({ page }), 'link'), node('strong', '', skill ?? 'Guide'));
-  if (row) controls.append(select('File', row.files.map(f => f.path), file, name => {
-    const same = row.files.find(f => f.path === name).layers.includes(layer);
-    return openSkill(skill, name, same ? layer : undefined);
-  }));
+  if (row) controls.append(
+    label('Use', select('Use version', [['on', 'Highest layer'], ...row.versions, ['off', 'Off']],
+      row.rule.value, value => discard() && switchSkill(skill, value))),
+    select('File', row.files.map(f => f.path), file, name => {
+      const same = row.files.find(f => f.path === name).layers.includes(layer);
+      return openSkill(skill, name, same ? layer : undefined);
+    }));
   if (outside) {
     const copies = view.outside.filter(s => s.name === skill).map(s => s.path);
     controls.append(copies.length > 1 ? select('Outside copy', copies, outside, path => openSkill(skill, file, null, path)) : note('Outside'));
   }
-  else controls.append(label('Layer', select('Layer', layers, layer, name => go({ page, skill, layer: name, file }))));
+  else controls.append(label('View', select('View layer', layers, layer, name => go({ page, skill, layer: name, file }))));
   const alternatives = layers?.filter(l => l !== layer) ?? [];
   if (versions?.reviewed[layer]) alternatives.push(['/reviewed', 'Last reviewed original']);
+  if (versions?.reviewed[layer] && layers.indexOf(layer) > 0) alternatives.push(['/changes', 'Changes to original']);
   if (alternatives.length && !detail.binary) {
     controls.append(label('Compare with', select('Compare with', [['', 'None'], ...alternatives], compare ?? '',
       value => go({ ...route, compare: value }))));
@@ -290,9 +311,12 @@ function fileView(detail, other) {
       await api('reviewed', { skill, layer, overrides: row.overrides });
       await refresh({ page, skill, layer, file });
     });
-    main.append(bar(node('span', 'Review', 'Original changed'), ...row.overrides.map(o =>
-      button(o.layer + '/' + o.path, () => openSkill(skill, o.path, o.layer), 'link')),
-    changes.length > 0 && review));
+    main.append(bar(node('span', 'Review', 'Original changed'), row.overrides.map(o => {
+      const action = !o.reviewed ? 'Compare new original' : !o.original ? 'Original removed' : 'See changes';
+      const compare = !o.reviewed ? originalLayer(row, o.path, o.layer) : !o.original ? '/reviewed' : '/changes';
+      return button(action + ' · ' + o.layer + '/' + o.path,
+        () => go({ page, skill, layer: o.layer, file: o.path, compare }), 'link');
+    }), changes.length > 0 && review));
   }
   if (skill) {
     const current = view.layers.findIndex(l => l.name === layer);
@@ -310,37 +334,60 @@ function fileView(detail, other) {
   if (detail.binary || other?.binary) {
     main.append(bar('Binary file', note(detail.size + ' bytes')));
   } else if (other) {
-    main.append(comparison(detail.text, other.text, layer, compare === '/reviewed' ? 'Last reviewed original' : compare));
+    main.append(comparison(detail.text, other.text, compare === '/changes' ? 'Current original · ' + source : layer,
+      compare.startsWith('/') ? 'Last reviewed original' : compare));
   } else {
     const editor = node('textarea', '');
     editor.setAttribute('aria-label', 'File text');
     editor.readOnly = !editable;
     editor.spellcheck = false;
     editor.value = detail.text;
-    editor.dataset.revision = detail.revision;
     main.append(editor);
     if (editable) {
-      let saved = editor.value;
+      let saved = editor.value, revision = detail.revision, conflict;
       const save = button('Save', async () => {
+        if (save.disabled || !editor.isConnected) return;
         const text = editor.value;
-        const result = await api('save', { skill, layer, file, revision: editor.dataset.revision, text });
-        editor.dataset.revision = main.dataset.revision = result.revision;
+        const result = await api('save', { skill, layer, file, revision, text }).catch(async error => {
+          const disk = await api('read', { skill, layer, file });
+          if (disk.revision === revision) throw error;
+          editor.showDisk(disk);
+        });
+        if (!result) return;
+        revision = main.dataset.revision = result.revision;
         saved = text;
         warn('');
-        try {
-          const latest = await api('status');
-          if (!latest.layers) throw Error(latest.errors.join('\n'));
-          view = latest;
-          navigation();
-        } finally {
-          editor.oninput();
-        }
+        editor.oninput();
+        const latest = await api('status');
+        if (!latest.layers) throw Error(latest.errors.join('\n'));
+        view = latest;
+        navigation();
       }, 'primary');
       save.disabled = true;
       editor.oninput = () => {
-        dirty = editor.value !== saved;
-        save.disabled = !dirty;
+        dirty = !!conflict || editor.value !== saved;
+        save.disabled = !!conflict || !dirty;
         access.textContent = dirty ? 'Unsaved' : 'Editable';
+      };
+      editor.showDisk = disk => {
+        if (disk.binary) return warn('File is now binary. Copy your draft before reloading.');
+        warn('File changed on disk. Bring any changes you want to keep into your draft before saving.');
+        conflict?.remove();
+        conflict = button('Continue editing', () => {
+          saved = disk.text.replace(/\r\n?/g, '\n');
+          revision = main.dataset.revision = disk.revision;
+          conflict.remove();
+          conflict = null;
+          box.replaceWith(editor);
+          editor.oninput();
+          editor.focus();
+          warn('');
+        });
+        const box = $('.compare') ?? node('div', 'compare');
+        if (!box.isConnected) editor.replaceWith(box);
+        box.replaceChildren(pane('Your draft', editor), pane('On disk', node('pre', '', disk.text)));
+        controls.append(conflict);
+        editor.oninput();
       };
       editor.onkeydown = event => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -356,10 +403,11 @@ function fileView(detail, other) {
   if (refs.length) main.append(node('div', 'bar refs', refs));
 }
 
+const pane = (title, body = node('pre', '')) => node('section', '', node('strong', '', title), body);
+
 // Align equal lines with bounded lookahead so a large rewrite cannot stall the editor.
 // Build a span per changed run, not per character or per line.
 function comparison(left, right, name, against) {
-  const pane = title => node('section', '', node('strong', '', title), node('pre', ''));
   const first = pane(name), second = pane(against);
   const a = first.lastChild, b = second.lastChild;
   const lines = text => text.replace(/\r\n?/g, '\n').split('\n');
@@ -558,5 +606,9 @@ window.addEventListener('beforeunload', e => {
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && route.file) run(() => go({ page: route.page }));
 });
-window.addEventListener('focus', () => run(() => refresh(route, true)));
+window.addEventListener('focus', () => {
+  if (document.body.hasAttribute('aria-busy')) return;
+  const focus = ++activity;
+  refresh(route, focus).catch(error => { if (activity === focus) warn(error.message); });
+});
 run(() => refresh());

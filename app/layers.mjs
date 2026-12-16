@@ -128,10 +128,13 @@ export function resolveStack(root, machine = {}, checkout = root) {
     names.slice(0, -1).some(name => Object.hasOwn(all.get(name).settings ?? {}, key)));
   const values = Object.fromEntries([...settings].map(([key, setting]) => [key, setting.value]));
   values.stack = slash(checkout);
+  const choices = name => {
+    const first = files.get(name + '/SKILL.md')?.[0].layer;
+    return first ? names.slice(names.indexOf(first)) : [];
+  };
   for (const [name, { value, layer }] of switches) {
     const pin = !['on', 'off'].includes(value);
-    const header = files.get(name + '/SKILL.md');
-    if (!header || pin && !header.some(v => names.indexOf(v.layer) <= names.indexOf(value))) {
+    if (!files.has(name + '/SKILL.md') || pin && !choices(name).includes(value)) {
       view.checks.push(layer + ': invalid skill switch ' + name + ' = ' + value);
       if (pin) switches.delete(name);
     }
@@ -142,7 +145,12 @@ export function resolveStack(root, machine = {}, checkout = root) {
     const file = tail.join('/');
     if (!rows.has(name)) {
       const rule = switches.get(name) ?? { value: 'on', layer: null };
-      rows.set(name, { name, rule, enabled: rule.value !== 'off', layers: [], files: [],
+      const below = Object.hasOwn(machine.skills ?? {}, name) ? names : names.slice(0, -1);
+      const source = below.findLast(l => Object.hasOwn(all.get(l).skills ?? {}, name));
+      const available = choices(name);
+      const lower = source && all.get(source).skills[name];
+      const inherited = lower === 'off' || available.includes(lower) ? lower : 'on';
+      rows.set(name, { name, rule, inherited, versions: available, enabled: rule.value !== 'off', layers: [], files: [],
         overrides: [], dependsOn: [], usedBy: [], providers: {} });
       content.set(name, new Map());
     }

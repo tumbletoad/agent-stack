@@ -128,6 +128,11 @@ test('switches select a whole version and remove choices already supplied below'
   assert.equal(JSON.parse(get('personal/layer.json')).skills, undefined);
   await choose('personal');
   assert.equal((await row()).rule.value, 'personal');
+  const local = '../.agent-stack/machine.json';
+  put(local, JSON.stringify({ ...JSON.parse(get(local)), skills: { example: 'off' } }));
+  await choose('personal');
+  assert.deepEqual(JSON.parse(get(local)).skills, {});
+  assert.equal((await row()).rule.layer, 'personal');
 });
 
 test('a developer can select a branch and recover after fixing invalid JSON but cannot install', async t => {

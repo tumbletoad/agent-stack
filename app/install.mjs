@@ -160,7 +160,7 @@ function inventory(home, view, states) {
 
 // status --json is view. layers[] has active, editable and Git counts. settings
 // maps keys to {value, layer, about}. skills[] has name, description, layers,
-// layer (SKILL.md), files[{path, layers, layer}], enabled, rule{value, layer},
+// layer (SKILL.md), files[{path, layers, layer}], enabled, rule{value, layer}, inherited, versions[],
 // manual, usedBy, dependsOn, overrides[{path, layer, reviewed, original}],
 // state and providers[home]. homes[] lists found and registered homes. outside[],
 // changes[], conflicts[] use home-relative paths. checks[] advises and errors[] blocks.

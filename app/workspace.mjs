@@ -65,19 +65,22 @@ export function configure(root, home, { variant, key, value, op, previous }) {
     const machine = machineFor(root, home);
     const { view } = resolveStack(root, machine ?? { variant });
     const section = op === 'switch' ? 'skills' : 'settings';
-    const current = section === 'skills' ? view.skills.find(s => s.name === key)?.rule : view.settings[key];
+    const skill = op === 'switch' && view.skills.find(s => s.name === key);
+    const current = op === 'switch' ? skill?.rule : view.settings[key];
     if (!current || typeof key !== 'string' || json(current) !== json(previous)) throw Error('Setting changed. Refresh first.');
-    const local = section === 'skills' && current.layer === 'machine';
+    const local = skill && Object.hasOwn(machine?.skills ?? {}, key);
     const file = local ? state(home, 'machine.json') : inside(root, view.owner + '/layer.json');
     const raw = fs.readFileSync(file);
     const data = JSON.parse(raw);
     const entries = data[section] ??= {};
-    if (section === 'skills' ? !['off', 'on'].includes(value) :
+    if (skill ? !['off', 'on', ...skill.versions].includes(value) :
       value === null ? !view.resettable.includes(key) : typeof value !== typeof current.value) {
       throw Error('Invalid setting');
     }
-    if (value === null) delete entries[key];
-    else data[section] = { ...entries, [key]: value };
+    if (value === null || skill && value === skill.inherited) {
+      delete entries[key];
+      if (skill && !local && !Object.keys(entries).length) delete data.skills;
+    } else data[section] = { ...entries, [key]: value };
     atomic(file, json(data), digest(raw));
   });
 }
