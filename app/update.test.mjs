@@ -142,7 +142,9 @@ test('no Git identity, unavailable from, and no upstream', t => {
   const { clone, cli, has, get, put, git, status } = repository(t, { identity: false });
   clone();
   cli(0, 'setup');
-  cli(1, 'update');
+  cli(0, 'update');
+  assert.match(git('log', '-1', '--format=%ae'), /@.*invalid$/);
+  assert.equal(git('config', '--list').includes('user.email='), false);
   assert.ok(has('personal/layer.json'));
   assert.ok(!has('../.agents/skills/greeting'));
   git('config', 'user.name', 'Test User');
@@ -169,7 +171,7 @@ test('a base clone becomes personal and registration stays local to the checkout
   run(home, process.execPath, [path.join(upstream, 'app/stack.mjs'), 'apply', '--yes'], 1);
   assert.ok(!has('../.agents'));
   put('personal/layer.json', '{');
-  assert.match(JSON.parse(cli(2, 'status', '--json')).checks.join(), /layer.json/);
+  assert.match(JSON.parse(cli(2, 'status', '--json')).errors.join(), /layer.json/);
   cli(1, 'apply', '--yes');
   assert.ok(!has('../.agents'));
 });
@@ -204,4 +206,70 @@ test('setup leaves a shared remote and an address with embedded credentials alon
   run(home, process.execPath, [at('../other/app/stack.mjs'), 'setup'], 1);
   assert.equal(git('remote'), 'origin');
   assert.ok(!has('../other/personal'));
+});
+
+test('choose a developer branch and copy or review in either owned layer', t => {
+  const { layer, cli, skill, get, has } = repository(t);
+  layer('company', { on: 'base', from: 'public' });
+  layer('staff', { on: 'company' });
+  layer('other', { on: 'base' });
+  const view = () => JSON.parse(cli(0, 'status', '--variant', 'staff', '--json'));
+  assert.equal(view().owner, 'staff');
+  cli(1, 'copy', 'greeting/SKILL.md', '--variant', 'staff', '--layer', 'base');
+  cli(0, 'copy', 'greeting/SKILL.md', '--variant', 'staff', '--layer', 'company');
+  assert.equal(get('company/skills/greeting/SKILL.md'), get('base/skills/greeting/SKILL.md'));
+  cli(0, 'copy', 'greeting/SKILL.md', '--variant', 'staff');
+  assert.ok(has('staff/skills/greeting/SKILL.md'));
+  skill('greeting', 'changed');
+  assert.equal(view().skills[0].overrides[0].layer, 'company');
+  cli(0, 'reviewed', 'greeting', '--variant', 'staff', '--layer', 'company');
+  assert.deepEqual(view().skills[0].overrides, []);
+});
+
+test('update past a removed skill switch without a configured Git identity', t => {
+  const { clone, cli, layer, git, advance } = repository(t, { identity: false });
+  clone();
+  cli(0, 'setup');
+  layer('personal', { on: 'base', from: '../source', skills: { greeting: 'off' } });
+  git('-C', '../source', 'rm', '-q', 'base/skills/greeting/SKILL.md');
+  advance('Remove greeting', {});
+  const preview = JSON.parse(cli(0, 'update', '--json'));
+  assert.match(preview.checks.join(), /greeting/);
+  assert.ok(JSON.parse(cli(0, 'update', '--yes', '--json')).installed);
+});
+
+test('replace all is bound to the exact preview', t => {
+  const { cli, put, get } = repository(t);
+  cli(0, 'setup');
+  put('../.agents/skills/greeting/SKILL.md', 'foreign');
+  put('../.codex/AGENTS.md', 'foreign');
+  assert.equal(JSON.parse(cli(0, 'apply', '--json')).conflicts.length, 2);
+  put('../.codex/AGENTS.md', 'changed');
+  const approve = code => JSON.parse(cli(code, 'apply', '--json', '--yes', '--replace-all'));
+  assert.ok(approve(2).stale);
+  assert.equal(get('../.codex/AGENTS.md'), 'changed');
+  assert.ok(approve(0).installed);
+  assert.match(get('../.codex/AGENTS.md'), /agent-stack/);
+});
+
+test('read block descriptions and import an outside folder through one link only', t => {
+  const { cli, at, put, get, status, has } = repository(t);
+  put('base/skills/greeting/SKILL.md', '---\ndescription: >-\n  hello\n  world\n---\n');
+  put('external/SKILL.md', '---\ndescription: |\n  Outside\n  description\n---\n');
+  put('external/tools/a', 'nested');
+  mkdir(at('../.codex/skills'));
+  fs.symlinkSync(at('external'), at('../.codex/skills/imported'), 'junction');
+  cli(0, 'setup');
+  const view = status();
+  assert.equal(view.skills[0].description, 'hello world');
+  assert.equal(view.outside[0].description, 'Outside\ndescription');
+  cli(0, 'copy', 'imported');
+  assert.equal(get('personal/skills/imported/tools/a'), 'nested');
+  assert.ok(fs.lstatSync(at('personal/skills/imported')).isDirectory());
+  fs.symlinkSync(at('../.codex/skills/imported'), at('../.codex/skills/twice'), 'junction');
+  cli(1, 'copy', 'twice');
+  fs.symlinkSync(at('external'), at('external/tools/loop'), 'junction');
+  fs.symlinkSync(at('external'), at('../.codex/skills/unsafe'), 'junction');
+  cli(1, 'copy', 'unsafe');
+  assert.ok(!has('personal/skills/unsafe'));
 });

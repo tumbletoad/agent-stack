@@ -106,9 +106,9 @@ test('references use the installed tree, guide facts and manual policy', t => {
   assert.deepEqual(result().checks, []);
   assert.deepEqual(result().skills.find(s => s.name === 'my-tool').usedBy, ['main']);
   layer('top', { on: 'base', skills: { 'my-tool': 'off', main: 'off' } });
-  assert.match(result().checks.join(), /disabled skill main/);
+  assert.deepEqual(result().checks, []);
   layer('top', { on: 'base', skills: { 'my-tool': 'off' } });
-  assert.match(result().checks.join(), /disabled skill my-tool/);
+  assert.deepEqual(result().checks, []);
   put('base/skills/main/roles/one.md', '**gone-skill** ../missing.md');
   assert.match(result().checks.join(), /gone-skill/);
   assert.match(result().checks.join(), /missing.md/);

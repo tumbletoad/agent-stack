@@ -45,7 +45,7 @@ test('install renders Markdown only, keeps binary files and modes, and is revers
   assert.equal(read(skill + '/bin/tool'), '{{name}}');
   if (process.platform !== 'win32') assert.ok(stat(skill + '/bin/tool').mode & 0o111);
   assert.equal(fs.realpathSync(target('.claude-2/skills/hello')), skill);
-  for (const file of ['.claude/CLAUDE.md', '.gemini/AGENTS.md', '.codex/AGENTS.md', '.grok/AGENTS.md', '.cursor/rules/agent-stack.mdc']) {
+  for (const file of ['.claude/CLAUDE.md', '.gemini/AGENTS.md', '.codex/AGENTS.md', '.grok/rules/agent-stack.md', '.cursor/rules/agent-stack.mdc']) {
     const body = read(target(file));
     assert.ok(body.indexOf('/base/guide.md') < body.indexOf('/personal/guide.md'));
     assert.ok(body.includes(slash(skill) + '/SKILL.md'));
@@ -123,7 +123,7 @@ test('stale approvals, edited installs and malformed markers cannot overwrite ne
   assert.ok(yes().blocked);
   assert.throws(() => restore(home), /Changed since/);
   fs.appendFileSync(entry, '<!-- agent-stack -->');
-  assert.match(show().checks.join(), /markers/);
+  assert.match(show().errors.join(), /markers/);
   assert.throws(() => preview(), /markers/);
 });
 
@@ -200,4 +200,31 @@ test('a locked file blocks replacement without changing any provider', { skip: p
   assert.ok(!stat(target('.agents/skills/hello')));
   assert.ok(!stat(target('.claude/CLAUDE.md')));
   assert.equal(load(home, 'pending.json'), null);
+});
+
+test('checks advise, even with a stale pin, but a missing SKILL.md stops installation', t => {
+  const { layer, put, preview, yes, has } = machine(t);
+  layer('personal', { on: 'base', skills: { hello: 'vanished' }, settings: { removed: 1 } });
+  put('base/guide.md', '[link](../outside)');
+  const view = preview();
+  assert.match(view.checks.join(), /vanished/);
+  assert.match(view.checks.join(), /removed/);
+  assert.deepEqual(view.errors, []);
+  assert.ok(yes().installed);
+  assert.ok(has('../.agents/skills/hello/SKILL.md'));
+  put('base/skills/broken/extra', 'no header');
+  assert.match(preview().errors.join(), /broken.*SKILL.md/);
+  assert.ok(!yes().installed);
+  assert.ok(!has('../.agents/skills/broken'));
+});
+
+test('record matching targets without a choice, even on an entirely matching first install', t => {
+  const { home, put, preview, yes, show } = machine(t);
+  preview(); yes();
+  fs.unlinkSync(state(home, 'installed.json'));
+  assert.deepEqual(preview().changes, []);
+  assert.ok(yes().installed);
+  put('base/entry.md', 'Changed instructions');
+  assert.deepEqual(show().conflicts, []);
+  assert.ok(show().changes.length);
 });
