@@ -14,7 +14,7 @@ Fix known issues, address outstanding PR comments, and run the relevant checks f
 
 ## Members
 
-Use the council that the local guide names. Without one, take the strongest available model from each of three vendors, at high effort. Members the owner names replace them. If a member is unavailable, say so and continue with the others. Never substitute a model silently.
+The council is {{models.council}}, at high effort. Members the owner names replace it. If a member is unavailable, say so and continue with the others. Never substitute a model silently.
 
 ## Convene
 

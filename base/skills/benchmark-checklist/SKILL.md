@@ -28,7 +28,7 @@ For a quick ballpark the user asked for, one run is enough. Still check question
 
 ## Optimizing
 
-- Give dedicated or deep optimization to the model the local guide names for it. Give it an ambitious metric, a representative workload, the baseline, and the quality that must not drop. Ask for a different approach, a prediction, and a way to disprove it.
+- Give dedicated or deep optimization to {{models.optimization}}. Name an ambitious metric, a representative workload, the baseline, and the quality that must not drop. Ask for a different approach, a prediction, and a way to disprove it.
 - Have a model that did not write it verify the result independently: equivalence at the boundaries, worst cases, errors, and total cost. Keep a useful part even when the whole prototype fails. A faster run that loses quality fails.
 - Try the cheapest idea first: stop doing the work, do it once, do it less, do it later, do it concurrently, and only then do it cheaper.
 
