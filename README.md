@@ -1,6 +1,6 @@
 # agent-stack
 
-Shared rules and skills for coding agents: Claude Code, Codex, Antigravity, and Cursor.
+Shared rules and skills for coding agents: Claude Code, Codex, Antigravity, Cursor, and Grok.
 
 It holds how agents should work. It holds nothing about you. Your accounts, machines, models, and private skills go in a stack of your own, layered on top of this one.
 
@@ -25,19 +25,22 @@ Use Node 22 or newer and Git. Run `node app/stack.mjs` with a command from this 
 
 | Command | What it does |
 |---|---|
-| `status [--json]` | Show layers, settings, skills, provider homes, changes and checks |
+| `status [--json] [--variant name]` | Show layers, settings, skills, provider homes, changes and checks |
 | `setup` | Register this clone. Choose a parent with `--variant name` and select homes with `--home .codex --home .claude` |
-| `apply` | Preview an install. Run again with `--yes` to install what you saw |
-| `update` | Commit pending edits locally, fetch and preview. Run again with `--yes` to merge and install. Nothing gets pushed |
+| `apply [--json]` | Preview an install. Run again with `--yes` to install what you saw |
+| `update [--json]` | Commit pending edits locally, fetch and preview. Run again with `--yes` to merge and install. Nothing gets pushed |
 | `restore` | Undo the last install. Stops if a target changed since then |
-| `copy name/file` | Copy the file to your layer and record the original Git blob |
+| `copy name[/file]` | Copy one file from below and mark it reviewed. Omit the file to import a whole outside skill |
 | `reviewed name` | Mark the skill's current originals as reviewed |
+| `open` | Open the local page. Use `--no-browser` to print the address only. Ctrl+C stops the server |
+
+Use `--variant name` with `status`, `open`, `copy` or `reviewed` to choose a developer branch. For `copy` and `reviewed`, `--layer name` selects an editable layer. The default is the top layer.
 
 Start with a fresh clone. If it has no `personal/`, `setup` creates it and moves the remote address to `personal/layer.json` so you can't push private edits upstream. An existing personal clone keeps its remote.
 
-Skills install as folders in `~/.agents/skills`. Claude gets links. Instructions go in a marked block. For each conflict, add `--replace path` to the approval command or use `--append path` to keep unmarked instructions. Use the home-relative paths in the preview. A changed preview needs fresh approval.
+Skills install as folders in `~/.agents/skills`. Claude gets links. Instructions go in a marked block. Add `--replace path` to the approval command or use `--append path` to keep unmarked instructions. Use the home-relative paths in the preview. Use `--replace-all` to replace all conflicts shown. A changed preview needs fresh approval.
 
-`~/.agent-stack/` holds the registration, installed copy and backups. Run `node --test` for the base checks and temporary install and Git tests.
+`~/.agent-stack/` holds the registration, installed copy and backups. Checks are advisory. The JSON `errors` list identifies blockers. Run `node --test` for the base checks and temporary install and Git tests.
 
 ## Credits
 
