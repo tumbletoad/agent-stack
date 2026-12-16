@@ -1,4 +1,4 @@
-.changes-page { width: min(1112px, 100% - 64px); margin: 32px auto; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) }
+.changes-page { width: var(--page-width); margin: 32px auto; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) }
 .changes-page .heading, .changes-page .actions, .changes-page summary { display: flex; align-items: center; gap: 10px }
 .changes-page .heading { justify-content: space-between; margin-bottom: 4px }
 .changes-page .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 22px }
@@ -24,7 +24,7 @@
 .changes-page .primary { padding: 10px 18px }
 .changes-page .actions span { font-size: 13px }
 @media (max-width: 720px) {
-  .changes-page { width: calc(100% - 28px); margin: 20px auto; gap: 14px }
+  .changes-page { margin: 20px auto; gap: 14px }
   .changes-page .step { grid-template-columns: auto 1fr; gap: 12px; padding: 16px }
   .changes-page .symbol { width: 34px; height: 34px; align-self: start }
   .changes-page .step button, .changes-page .step details { grid-column: 1 / -1 }

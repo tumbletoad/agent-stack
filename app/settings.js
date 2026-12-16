@@ -1,4 +1,4 @@
-import { node, note, label, code, button, select } from './ui.js';
+import { node, note, label, code, button, iconButton, select } from './ui.js';
 import { icon, logo, tone } from './visual.js';
 
 function values(app, machine) {
@@ -16,8 +16,8 @@ function values(app, machine) {
     };
     const save = button('Save', () => change(field.type === 'number' ? field.valueAsNumber : field.value), 'primary');
     save.disabled = true;
-    const reset = button('Reset', () => discard() && change(null));
-    reset.disabled = !view.resettable.includes(key);
+    const reset = view.resettable.includes(key) &&
+      iconButton('restore', 'Reset ' + key, () => discard() && change(null));
     field.oninput = () => {
       machine.disabled = app.dirty = field.value !== String(current.value);
       save.disabled = !app.dirty || field.type === 'number' && field.value === '';
@@ -36,7 +36,7 @@ export function settings(app) {
   const { view, main, choose, api, refresh } = app;
   const options = view.layers.filter(l => view.registered ? l.name !== 'personal' :
     !view.layers.some(p => p.on === l.name)).map(l => l.name);
-  const variant = select('Variant', options, view.registered ? view.variant : view.owner, view.registered ? null : choose);
+  const variant = select('Version', options, view.registered ? view.variant : view.owner, view.registered ? null : choose);
   const machine = node('fieldset', 'card machine');
   const fields = values(app, machine);
   const selected = () => Array.from(machine.querySelectorAll('input:checked'), el => el.value);
@@ -47,7 +47,9 @@ export function settings(app) {
   }, 'primary');
   save.disabled = true;
   machine.append(node('div', 'heading', node('h2', '', icon('computer'), 'This computer'), view.registered && save),
-    node('div', 'variant', label('Variant', variant), !view.registered && note('Developer checkout. Use the checkout set up on this computer to install.')));
+    node('div', 'variant', label('Version', variant),
+      note('This determines which layers yours builds on.'),
+      !view.registered && note('Developer checkout. Use the checkout set up on this computer to install.')));
   for (const p of view.homes) {
     const input = node('input', '');
     input.type = 'checkbox';

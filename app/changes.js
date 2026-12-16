@@ -41,7 +41,7 @@ function incoming(app, plan) {
     button([icon('reload'), 'Check again'], () => checkUpdate(app)));
 }
 
-function decisions(plan, choices, enable) {
+function decisions(plan, choices, enable, confirm) {
   const rows = plan.conflicts.map(c => {
     const options = [['', 'Choose…'], ['replace', 'Replace']];
     if (c.canAppend) options.push(['append', 'Append']);
@@ -54,6 +54,10 @@ function decisions(plan, choices, enable) {
   const all = button('Replace all', () => {
     for (const el of choices.values()) el.value = 'replace';
     enable();
+    if (!confirm.disabled) {
+      confirm.focus();
+      confirm.scrollIntoView({ block: 'nearest' });
+    }
   });
   const card = step('warning', rows.length === 1 ? 'One file needs a decision' : rows.length + ' files need decisions',
     first ? 'Agent Stack didn’t create these files and will back them up before replacing them.'
@@ -84,22 +88,26 @@ export function changes(app, plan) {
       else app.view = { ...view, ...result };
       app.navigation();
       changes(app, result);
-      warn(result.stale ? 'The preview changed. Check it again before continuing.' : 'Check the conflicts and errors.');
+      warn(result.stale ? 'The preview changed. Check it again before continuing.' : 'Check the files that need a decision and fix any errors.');
     }
   }, 'primary');
   const steps = [];
   if (updating) steps.push(incoming(app, plan));
   const review = plan.skills.flatMap(s => s.overrides.map(o => o.layer + '/' + s.name + '/' + o.path));
-  if (review.length) steps.push(step('warning', 'Original changed', review.map(name => node('code', 'original', name))));
+  if (review.length) steps.push(step('warning', 'Original changed', [
+    updating && 'You have your own copy and can compare it with the original in the Editor after updating.',
+    ...review.map(name => node('code', 'original', name)),
+  ]));
   if (plan.errors.length) steps.push(step('error', 'Fix these issues before installing', plan.errors.join(' ')));
   const progress = note('');
   const pending = plan.changes.length || plan.adopt || plan.incoming?.some(i => i.commits.length);
   function enable() {
     const remaining = [...choices.values()].filter(el => !el.value).length;
-    progress.textContent = plan.errors.length ? 'Fix the issues above' : remaining ? countOf(remaining, 'decision') + ' left' : 'Ready to install';
+    progress.textContent = plan.errors.length ? 'Fix the issues above' : remaining ? countOf(remaining, 'decision') + ' left'
+      : choices.size ? 'Next, select ' + confirm.textContent + '.' : 'Ready to install';
     confirm.disabled = !!plan.errors.length || remaining > 0 || !pending;
   }
-  if (plan.conflicts.length) steps.push(decisions(plan, choices, enable));
+  if (plan.conflicts.length) steps.push(decisions(plan, choices, enable, confirm));
   if (plan.changes.length) {
     const rows = plan.changes.map(c => [node('span', 'tag', c.action), code(c.path)]);
     steps.push(node('details', 'card files', node('summary', '', icon('file'), countOf(rows.length, 'file') + ' to change'),

@@ -75,8 +75,8 @@ async function refresh(next = app.route, focus) {
   const latest = await api('status');
   if (focus && focus !== activity) return;
   if (latest.options) {
-    if (app.dirty) return warn('Choose a variant after saving your edits.');
-    main.replaceChildren(bar('Choose a variant', ...latest.options.map(name => button(name, () => choose(name)))));
+    if (app.dirty) return warn('Choose a version after saving your edits.');
+    main.replaceChildren(bar('Choose a version', ...latest.options.map(name => button(name, () => choose(name)))));
     return;
   }
   if (!latest.layers) throw Error(latest.errors.join('\n'));

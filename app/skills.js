@@ -104,7 +104,8 @@ export function skills(app) {
         toggle.setAttribute('aria-checked', s.enabled);
       }
       const status = state(s);
-      const badge = status === common ? null : node('span', summary && status === 'Conflict' ? 'state quiet' : 'state ' + status, status);
+      const badge = status === common ? null : node('span', summary && status === 'Conflict' ? 'state quiet' : 'state ' + status,
+        status === 'Conflict' ? 'Needs a decision' : status);
       return [title, description, tags(view, s), note(columns.Mode(s)), used, badge, toggle];
     });
     const grid = table(head, body, common ? 'uniform' : '');

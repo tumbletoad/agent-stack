@@ -1,4 +1,4 @@
-.settings-page { width: min(1112px, 100% - 64px); margin: 32px auto }
+.settings-page { width: var(--page-width); margin: 32px auto }
 .settings-page .card { padding: 0; min-width: 0; margin: 22px 0 0 }
 .settings-page :is(.heading, .setting, .variant, .provider), .settings-page .card > span {
   padding: 11px 22px; border-top: 1px solid var(--rule);
@@ -7,7 +7,10 @@
 .settings-page .heading { justify-content: space-between; min-height: 60px; border: 0 }
 .settings-page h2 svg { color: var(--blue) }
 .settings-page :is(.setting, .provider) { display: grid; align-items: center; gap: 14px }
-.settings-page .setting { grid-template-columns: 1fr 40% auto }
+.settings-page .setting { grid-template-columns: 1fr 40% 104px }
+.settings-page .setting .primary:disabled { visibility: hidden }
+.settings-page .setting .icon-button { background: none; border-color: transparent; color: var(--quiet) }
+.settings-page .setting .icon-button:hover { background: var(--soft); color: var(--ink) }
 .settings-page .setting input { width: 100%; min-width: 0 }
 .settings-page .setting strong { margin-right: 8px; font-weight: 600 }
 .settings-page .tag { display: inline-block }
@@ -20,10 +23,10 @@
 .settings-page .provider b { color: var(--ink); text-transform: capitalize; font-weight: 600 }
 .settings-page input:disabled { opacity: .7 }
 @media (max-width: 760px) {
-  .settings-page { width: calc(100% - 28px); margin: 20px auto }
+  .settings-page { margin: 20px auto }
   .settings-page .card { margin-top: 16px }
   .settings-page :is(.heading, .setting, .variant, .provider) { padding: 12px 14px; gap: 8px }
-  .settings-page .setting { grid-template-columns: 1fr auto }
+  .settings-page .setting { grid-template-columns: 1fr 104px }
   .settings-page .setting > div:first-child { grid-column: 1 / -1 }
   .settings-page button { padding-inline: 8px }
   .settings-page .provider { grid-template-columns: auto auto 1fr auto }

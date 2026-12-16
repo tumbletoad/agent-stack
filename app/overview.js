@@ -45,7 +45,7 @@ function versions(app) {
     !view.layers.some(p => p.on === l.name)).map(l => l.name);
   if (options.length < 2) return;
   const other = options.filter(name => name !== (view.registered ? view.variant : view.owner));
-  const control = select('Switch version', [['', 'Switch version'], ...other], '', async variant => {
+  const control = select('Version', [['', 'Version'], ...other], '', async variant => {
     if (!view.registered) return choose(variant);
     const homes = view.homes.filter(p => p.registered).map(p => p.home);
     await api('setup', { variant, homes });

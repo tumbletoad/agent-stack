@@ -1,5 +1,5 @@
 .skills-page {
-  display: flex; flex-direction: column; min-height: 0; width: min(1512px, 100% - 64px);
+  display: flex; flex-direction: column; min-height: 0; width: var(--page-width);
   margin: 24px auto; gap: 18px;
 }
 .skills-page :is(.heading, .summary, .tools, .tags) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
@@ -24,7 +24,7 @@
 .skills-page th:nth-child(3) { width: 17% }
 .skills-page th:nth-child(4) { width: 78px }
 .skills-page th:nth-child(5) { width: 83px }
-.skills-page th:nth-child(6) { width: 98px }
+.skills-page th:nth-child(6) { width: 144px }
 .skills-page th:nth-child(7) { width: 64px }
 .skills-page :is(th, td):is(:nth-child(5), :last-child) { text-align: center }
 .skills-page .uniform :is(td, th):nth-child(6) { display: none }
@@ -52,7 +52,7 @@
 .skills-page .switch:hover { filter: brightness(1.15) }
 .skills-page .switch:focus-visible { outline-offset: 3px }
 @media (max-width: 960px) {
-  .skills-page { width: calc(100% - 28px); margin-block: 18px; gap: 12px }
+  .skills-page { margin-block: 18px; gap: 12px }
   .skills-page .order { display: block }
   .skills-page .find { flex: 1 }
   .skills-page thead { display: none }

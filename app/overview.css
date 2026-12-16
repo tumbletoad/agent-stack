@@ -7,7 +7,7 @@
 .tone-green { --tone: var(--green); --tone-wash: var(--gwh) }
 
 .overview { overflow-wrap: anywhere }
-.ov-wrap { width: min(1112px, 100% - 64px); margin: 32px auto }
+.ov-wrap { width: var(--page-width); margin: 32px auto }
 .overview p { color: var(--sub) }
 .overview h1 + p { margin: 7px 0 25px }
 .ov-heading, .ov-heading h2, .ov-drawing, .ov-provider,
@@ -37,7 +37,7 @@
 .ov-switch { position: relative; display: flex; align-items: center }
 .ov-switch select {
   appearance: none; border: 0; background: transparent; padding: 5px 22px 5px 4px;
-  font: 500 13px var(--sans); color: var(--blue); width: 116px;
+  font: 500 13px var(--sans); color: var(--blue); width: 76px;
 }
 .ov-switch option { background: var(--card); color: var(--ink) }
 .ov-switch svg { position: absolute; right: 0; pointer-events: none; color: var(--blue) }
@@ -74,10 +74,9 @@
 
 @media (max-width: 960px) {
   .ov-columns { grid-template-columns: minmax(0, 1fr) }
-  .ov-wrap { max-width: 720px }
 }
 @media (max-width: 620px) {
-  .ov-wrap { width: calc(100% - 28px); margin: 20px auto }
+  .ov-wrap { margin: 20px auto }
   .overview h1 { font-size: 25px }
   .overview h1 + p { margin: 4px 0 16px }
   .ov-next { grid-template-columns: auto 1fr; gap: 14px 12px; padding: 16px; margin-bottom: 16px }
