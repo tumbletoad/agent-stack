@@ -229,7 +229,7 @@ test('record matching targets without a choice, even on an entirely matching fir
   assert.ok(show().changes.length);
 });
 
-test('recover provider copies once across shared folders and leave deregistered homes alone', t => {
+test('recover provider copies once across shared folders and clean only our files from deregistered homes', t => {
   const { root, home, skill, target, put, get, preview, yes, show } = machine(t);
   skill('extra', 'same');
   for (const dir of ['.claude', '.codex']) put('../' + dir + '/skills/extra/SKILL.md', get('base/skills/extra/SKILL.md'));
@@ -249,9 +249,10 @@ test('recover provider copies once across shared folders and leave deregistered 
   yes();
   assert.ok(stat(target('.claude/skills/extra')).isSymbolicLink());
   setup(root, home, { homes: ['.codex'] });
-  put('../.claude/CLAUDE.md', 'leave alone');
-  put('base/entry.md', 'changed');
+  fs.appendFileSync(target('.claude/CLAUDE.md'), 'mine');
   preview(); yes();
-  assert.equal(read(target('.claude/CLAUDE.md')), 'leave alone');
-  assert.ok(stat(target('.claude/skills/extra')).isSymbolicLink());
+  assert.equal(read(target('.claude/CLAUDE.md')).trim(), 'mine');
+  assert.ok(!stat(target('.claude/skills/extra')));
+  put('../.claude/skills/extra/SKILL.md', get('base/skills/extra/SKILL.md'));
+  assert.deepEqual(preview().changes, []);
 });

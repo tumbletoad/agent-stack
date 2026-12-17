@@ -122,16 +122,14 @@ function destinations(root, home, source, variant, resolve) {
   view.changes = [];
   view.conflicts = [];
   const wanted = desired(stack, home, view.homes);
-  const installed = machine ? load(home, 'installed.json')?.targets ?? {} : {};
-  const active = view.homes.filter(p => p.registered);
-  const last = Object.fromEntries(Object.entries(installed).filter(([name]) =>
-    name.startsWith(index + '/') || active.some(p => name === p.instructions || !p.shared && name.startsWith(p.skills + '/'))));
+  // Keep the targets of deregistered homes, so the next install removes what the stack put there.
+  const last = machine ? load(home, 'installed.json')?.targets ?? {} : {};
   view.outside = outside(home, view, last);
   const paths = new Set([...wanted.keys(), ...Object.keys(last)]);
   const copies = new Map();
   for (const s of view.outside) {
     if (!wanted.has(index + '/' + s.name)) continue;
-    if (s.from !== '.agents' && !active.some(p => p.home === s.from)) continue;
+    if (s.from !== '.agents' && !view.homes.find(p => p.home === s.from).registered) continue;
     // Provider copies are one-time removals. Only Claude needs a persistent link.
     paths.add(s.path);
     copies.set(s.path, s);
