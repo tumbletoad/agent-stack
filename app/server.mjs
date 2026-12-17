@@ -44,6 +44,7 @@ function dispatch(root, home, request) {
     case 'read': return readFile(root, home, request);
     case 'save': return saveFile(root, home, request);
     case 'switch': case 'setting': return configure(root, home, request);
+    case 'import': return change(root, home, op, request.skills, { variant, layer });
     case 'copy': case 'reviewed':
       if (op === 'reviewed' && !Array.isArray(overrides)) throw Error('Review the current changes first');
       return change(root, home, op, file ? skill + '/' + file : skill, { variant, layer, source, overrides });

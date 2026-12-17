@@ -74,7 +74,7 @@ export function signature(item, compare = false, name = '') {
   return digest(json([...item.children.keys()].sort().map(key => [key, signature(item.children.get(key), compare, key)])));
 }
 
-function writeTree(file, item) {
+export function writeTree(file, item) {
   if (item.link != null) fs.symlinkSync(item.link, file, 'junction');
   else if (item.bytes) fs.writeFileSync(file, item.bytes, { mode: item.mode, flag: 'wx' });
   else {

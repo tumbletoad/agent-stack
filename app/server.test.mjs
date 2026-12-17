@@ -273,3 +273,23 @@ test('a stale browser approval cannot approve a different preview for the CLI', 
   assert.ok((await api('apply', { expected: old.approval })).stale);
   assert.ok(apply(root, home, { yes: true }).stale);
 });
+
+test('import checks the chosen versions and destination before publishing any skill', async t => {
+  const { api, put, get, has } = await page(t, false);
+  put('../.codex/skills/example/SKILL.md', 'duplicate');
+  put('../.codex/skills/first/SKILL.md', 'first');
+  put('../.claude/skills/second/SKILL.md', 'second');
+  put('team/layer.json', '{"on":"base"}');
+  const { outside } = await api('status');
+  assert.match(outside.find(s => s.name === 'example').reason, /Already/);
+  const skills = outside.filter(s => !s.reason);
+  await assert.rejects(api('copy', { skill: 'first', source: skills[0].path }), /lower-layer/);
+  await assert.rejects(api('import', { skills: outside }), /Already/);
+  await assert.rejects(api('import', { skills, layer: '../other' }), /editable/);
+  put('../.claude/skills/second/SKILL.md', 'different');
+  await assert.rejects(api('import', { skills }), /changed/);
+  assert.ok(!has('team/skills/first'));
+  await api('import', { skills: [{ name: 'first', from: '.codex' }], layer: 'base' });
+  assert.equal(get('base/skills/first/SKILL.md'), 'first');
+  assert.ok(!has('../.agents'));
+});

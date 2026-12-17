@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { atomic, digest, inside, json, mkdir, parts, slash, stat } from './files.mjs';
-import { metadata } from './checks.mjs';
+import { atomic, digest, inside, json, slash, stat } from './files.mjs';
+import { importSkills, outside } from './imports.mjs';
 import { counts } from './git.mjs';
-import { edit, editable, render, resolveStack, stackIndex } from './layers.mjs';
+import { edit, render, resolveStack, stackIndex } from './layers.mjs';
 import { machineFor, providers } from './machine.mjs';
 import { install, load, locked, signature, snapshot, state } from './transaction.mjs';
 
@@ -86,79 +86,28 @@ function desired(stack, home, homes) {
   return wanted;
 }
 
-// Only the installed skill itself can be a link. Never copy a linked subtree.
-export function outsideFolder(home, key) {
-  const file = inside(home, key, true);
-  const dir = stat(file)?.isSymbolicLink() ? path.resolve(path.dirname(file), fs.readlinkSync(file)) : file;
-  if (!stat(dir)?.isDirectory() || !stat(inside(dir, 'SKILL.md'))?.isFile()) throw Error('Invalid outside skill: ' + key);
-  return dir;
-}
-
 export function change(root, home, command, target, { variant, layer, source, overrides } = {}) {
   return locked(home, () => {
+    if (command === 'import') {
+      const { view } = destinations(root, home, root, variant, stackIndex);
+      return importSkills(root, home, view, target, layer);
+    }
     const stack = resolveStack(root, machineFor(root, home) ?? { variant });
     if (overrides && json(stack.view.skills.find(s => s.name === target)?.overrides) !== json(overrides)) {
       throw Error('The originals changed. Review them again.');
     }
-    if (command !== 'copy' || parts(target).length > 1) return edit(stack, command, target, layer, source);
-    const { view } = stack;
-    layer ??= view.owner;
-    editable(view, layer);
-    if (view.skills.some(s => s.name === target)) throw Error('Already in the stack: ' + target);
-    const matches = status(root, home, { variant }).outside.filter(s => s.name === target && (!source || s.path === source));
-    const dirs = new Set(matches.map(s => outsideFolder(home, s.path)));
-    if (dirs.size !== 1) throw Error('Expected one outside skill: ' + target);
-    const dest = inside(root, layer + '/skills/' + target);
-    if (stat(dest)) throw Error('Already exists: ' + dest);
-    mkdir(path.dirname(dest));
-    const temp = fs.mkdtempSync(path.join(root, '.import-'));
-    try {
-      fs.cpSync([...dirs][0], temp, { recursive: true, filter(file) {
-        parts(path.basename(file));
-        const info = stat(file);
-        if (!info.isFile() && !info.isDirectory()) throw Error('Unexpected link or special file: ' + file);
-        return true;
-      } });
-      fs.renameSync(temp, dest);
-    } finally {
-      fs.rmSync(temp, { recursive: true, force: true });
-    }
-    return layer + '/' + target;
+    return edit(stack, command, target, layer, source);
   });
 }
 
-function outside(home, homes, managed) {
-  const roots = new Set([index, ...homes.map(p => p.shared ?? p.skills)]);
-  const skills = [];
-  for (const name of roots) {
-    const dir = inside(home, name, true);
-    if (!stat(dir)?.isDirectory()) continue;
-    for (const child of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (child.isFile() || child.name.startsWith('.')) continue;
-      const key = name + '/' + child.name;
-      if (managed.has(key)) continue;
-      if (child.isSymbolicLink() || child.isDirectory() && stat(path.join(dir, child.name, 'SKILL.md'))) {
-        const skill = { name: child.name, path: key, link: child.isSymbolicLink(), description: '' };
-        try {
-          const dir = outsideFolder(home, key);
-          Object.assign(skill, metadata(fs.readFileSync(path.join(dir, 'SKILL.md'))));
-        } catch (error) { skill.error = error.message; }
-        skills.push(skill);
-      }
-    }
-  }
-  return skills;
-}
-
-function inventory(home, view, states) {
-  view.outside = outside(home, view.homes, states);
+function inventory(view, states) {
   for (const row of view.skills) {
     const common = states.get(index + '/' + row.name) ?? 'absent';
     row.state = common;
     for (const p of view.homes) {
       const link = states.get((p.shared ?? p.skills) + '/' + row.name);
       row.providers[p.home] = !p.registered ? 'unregistered' : !p.found ? 'missing home'
-        : p.tool === 'claude' && link !== 'installed' ? link ?? 'absent' : common;
+        : link === 'conflict' ? link : p.tool === 'claude' && link !== 'installed' ? link ?? 'absent' : common;
     }
   }
 }
@@ -173,14 +122,26 @@ function destinations(root, home, source, variant, resolve) {
   view.changes = [];
   view.conflicts = [];
   const wanted = desired(stack, home, view.homes);
-  const last = machine ? load(home, 'installed.json')?.targets ?? {} : {};
+  const installed = machine ? load(home, 'installed.json')?.targets ?? {} : {};
+  const active = view.homes.filter(p => p.registered);
+  const last = Object.fromEntries(Object.entries(installed).filter(([name]) =>
+    name.startsWith(index + '/') || active.some(p => name === p.instructions || !p.shared && name.startsWith(p.skills + '/'))));
+  view.outside = outside(home, view, last);
   const paths = new Set([...wanted.keys(), ...Object.keys(last)]);
-  return { machine, view, wanted, last, paths };
+  const copies = new Map();
+  for (const s of view.outside) {
+    if (!wanted.has(index + '/' + s.name)) continue;
+    if (s.from !== '.agents' && !active.some(p => p.home === s.from)) continue;
+    // Provider copies are one-time removals. Only Claude needs a persistent link.
+    paths.add(s.path);
+    copies.set(s.path, s);
+  }
+  return { machine, view, wanted, last, paths, copies };
 }
 
 export function fileInventory(root, home, variant) {
-  const { view, paths } = destinations(root, home, root, variant, stackIndex);
-  return { layers: view.layers, outside: outside(home, view.homes, paths) };
+  const { view } = destinations(root, home, root, variant, stackIndex);
+  return { layers: view.layers, outside: view.outside };
 }
 
 // status --json is view. layers[] has active, editable and Git counts. settings
@@ -191,7 +152,7 @@ export function fileInventory(root, home, variant) {
 // changes[], conflicts[] use home-relative paths. checks[] advises and errors[] blocks.
 // A malformed stack can return only errors. A null unpushed means no tracking branch.
 export function plan(root, home, source = root, variant) {
-  const { machine, view, wanted, last, paths } = destinations(root, home, source, variant, resolveStack);
+  const { machine, view, wanted, last, paths, copies } = destinations(root, home, source, variant, resolveStack);
   const states = new Map(), writes = [], targets = {};
   const folded = new Set();
   for (const name of paths) {
@@ -204,9 +165,11 @@ export function plan(root, home, source = root, variant) {
     const target = entry ? instruction(current, previous, next?.body, name) : { item: next?.item ?? null };
     const { item, block, append } = target;
     const before = signature(current, true), after = signature(item, true);
+    const copy = copies.get(name);
+    const matches = copy?.hash && copy.hash === (copy.from === '.agents' ? after : targets[index + '/' + copy.name]?.hash);
     let conflict = target.conflict;
     if (before === after) conflict = undefined;
-    else if (!entry && !previous && current) conflict = 'outside the stack';
+    else if (!entry && !previous && current && !matches) conflict = 'outside the stack';
     if (!entry && previous && before !== previous.hash && before !== after) conflict = 'edited after installation';
     const action = conflict ? 'conflict' : before === after ? 'installed'
       : !after ? 'remove' : before ? 'replace' : 'add';
@@ -215,10 +178,10 @@ export function plan(root, home, source = root, variant) {
     if (action === 'installed' && next) continue;
     if (conflict) view.conflicts.push({ path: name, reason: conflict, canAppend: !!append });
     const skill = entry ? undefined : name.split('/').at(-1);
-    view.changes.push({ path: name, action, skill, removing: !next });
+    view.changes.push({ path: name, action, skill, removing: !next, from: copy?.from });
     writes.push({ path: name, before: signature(current), item, append });
   }
-  inventory(home, view, states);
+  inventory(view, states);
   const approval = digest(json([root, machine, view.conflicts, view.errors,
     Object.entries(targets).map(([name, target]) => [name, target.hash]),
     writes.map(w => [w.path, w.before, signature(w.item)])]));

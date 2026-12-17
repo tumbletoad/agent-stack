@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { json } from './files.mjs';
-import { apply, change, status } from './install.mjs';
+import { apply, change, fileInventory, status } from './install.mjs';
 import { setup } from './machine.mjs';
 import { restore } from './transaction.mjs';
 import { update } from './update.mjs';
@@ -45,12 +45,24 @@ function show(view) {
 
 try {
   const options = { status: { json: flag, variant }, setup: { variant, home: list },
-    apply: install, update: install, restore: {}, copy: edit, reviewed: edit, open: { 'no-browser': flag, variant } };
+    apply: install, update: install, restore: {}, import: { ...edit, from: { type: 'string' }, json: flag },
+    copy: edit, reviewed: edit, open: { 'no-browser': flag, variant } };
   if (!Object.hasOwn(options, command)) throw Error('Choose a command: ' + Object.keys(options).join(', '));
   const edits = command === 'copy' || command === 'reviewed';
-  const { values, positionals } = parseArgs({ args, options: options[command], allowPositionals: edits });
-  if (edits) {
-    if (positionals.length !== 1) throw Error('Expected ' + (command === 'copy' ? '<skill>[/<file>]' : '<skill>'));
+  const { values, positionals } = parseArgs({ args, options: options[command], allowPositionals: edits || command === 'import' });
+  if (command === 'import') {
+    if (positionals.length) {
+      const result = change(root, home, command, positionals.map(name => ({ name, from: values.from })), values);
+      console.log(values.json ? json(result) : 'Imported into ' + result.layer + ': ' + result.imported.join(', '));
+    } else {
+      const { outside } = fileInventory(root, home, values.variant);
+      const skills = outside.filter(s => values.from == null || s.from === values.from);
+      if (values.json) console.log(json(skills));
+      else if (!skills.length) console.log('No outside skills found.');
+      else for (const s of skills) console.log(s.name, s.path, s.error ?? s.reason ?? '');
+    }
+  } else if (edits) {
+    if (positionals.length !== 1) throw Error('Expected ' + (command === 'copy' ? '<skill>/<file>' : '<skill>'));
     const result = change(root, home, command, positionals[0], values);
     console.log(command, result);
   } else if (command === 'setup') {
