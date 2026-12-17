@@ -14,7 +14,7 @@ export function metadata(bytes) {
   return { description, manual: /^disable-model-invocation:[ \t]*true\s*$/m.test(header) };
 }
 
-export function check({ view, root, entry, guides, content, files: versions }, rows) {
+export function check({ view, rootFor, entry, guides, content, files: versions }, rows) {
   const failures = new Set(view.checks);
   function inspect(body, source, layer, skill) {
     const miss = ref => failures.add(source + ': ' + ref);
@@ -60,7 +60,8 @@ export function check({ view, root, entry, guides, content, files: versions }, r
         if (target.startsWith('../') || target === '..') miss(ref + ' leaves the layer');
         else {
           try {
-            if (!stat(inside(global ? root : path.join(root, layer), target))) miss(ref);
+            const dir = global ? rootFor(target.split('/')[0]) : path.join(rootFor(layer), layer);
+            if (!stat(inside(dir, target))) miss(ref);
           } catch { miss(ref); }
         }
       }
@@ -68,7 +69,7 @@ export function check({ view, root, entry, guides, content, files: versions }, r
   }
 
   if (entry) inspect(entry.body, entry.layer + '/entry.md', entry.layer);
-  for (const layer of guides) inspect(read(path.join(root, layer, 'guide.md')), layer + '/guide.md', layer);
+  for (const layer of guides) inspect(read(path.join(rootFor(layer), layer, 'guide.md')), layer + '/guide.md', layer);
   for (const row of rows.values()) {
     const files = content.get(row.name);
     Object.assign(row, metadata(files.get('SKILL.md')?.bytes));

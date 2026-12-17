@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { atomic, inside, json, mkdir, read, slash, stat } from './files.mjs';
-import { git } from './git.mjs';
+import { git, ignoredPersonal, personalExclude, requireUntracked } from './git.mjs';
 import { layers, resolveStack, top } from './layers.mjs';
 import { load, locked, state } from './transaction.mjs';
 
@@ -73,8 +73,21 @@ export function machineFor(root, home) {
   if (machine && path.relative(machine.checkout, root) === '') return machine;
 }
 
-export function setup(root, home, { variant, homes } = {}) {
+function excludePersonal(root) {
+  const { file, rules, present } = personalExclude(root);
+  if (!present) {
+    mkdir(path.dirname(file));
+    fs.appendFileSync(file, (rules && !rules.endsWith('\n') ? '\n' : '') + '/personal/\n');
+  }
+  if (!ignoredPersonal(root)) throw Error('Git still includes personal/. Check the rules in .gitignore.');
+}
+
+export function setup(root, home, { variant, homes, maintainer } = {}) {
   return locked(home, () => {
+    if (maintainer) {
+      if (!stat(root + '/.git')) throw Error('Run setup --maintainer in a Git checkout.');
+      requireUntracked(root);
+    }
     const current = machineFor(root, home);
     const all = layers(root);
     const personal = all.has('personal');
@@ -87,10 +100,12 @@ export function setup(root, home, { variant, homes } = {}) {
     const selectedHomes = active.map(({ home, tool, custom }) => custom ? { home, tool } : home);
     const machine = { checkout: root, variant, homes: selectedHomes, skills: current?.skills ?? {} };
     resolveStack(root, machine);
+    const dir = inside(root, 'personal');
+    if (!personal && stat(dir) && fs.readdirSync(dir).length) throw Error('Existing personal folder has no layer.json');
+    if (maintainer) excludePersonal(root);
     if (!personal) {
-      const dir = inside(root, 'personal');
-      if (stat(dir) && fs.readdirSync(dir).length) throw Error('Existing personal folder has no layer.json');
-      const remotes = stat(root + '/.git') ? git(root, 'remote').split('\n').filter(Boolean) : [];
+      const local = maintainer || ignoredPersonal(root);
+      const remotes = !local && stat(root + '/.git') ? git(root, 'remote').split('\n').filter(Boolean) : [];
       if (remotes.length > 1) throw Error('Use a fresh clone with one upstream remote');
       const [origin] = remotes;
       const data = { on: variant };

@@ -44,7 +44,7 @@ function show(view) {
 }
 
 try {
-  const options = { status: { json: flag, variant }, setup: { variant, home: list },
+  const options = { status: { json: flag, variant }, setup: { variant, home: list, maintainer: flag },
     apply: install, update: install, restore: {}, import: { ...edit, from: { type: 'string' }, json: flag },
     copy: edit, reviewed: edit, open: { 'no-browser': flag, variant } };
   if (!Object.hasOwn(options, command)) throw Error('Choose a command: ' + Object.keys(options).join(', '));
@@ -70,7 +70,7 @@ try {
       const split = value.indexOf('=');
       return split < 0 ? value : { tool: value.slice(0, split), home: value.slice(split + 1) };
     });
-    console.log(json(setup(root, home, { variant: values.variant, homes })));
+    console.log(json(setup(root, home, { variant: values.variant, homes, maintainer: values.maintainer })));
   } else if (command === 'restore') console.log('Restored', restore(home));
   else if (command === 'open') {
     const { open } = await import('./server.mjs');

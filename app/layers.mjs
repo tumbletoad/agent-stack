@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { atomic, blob, inside, json, mkdir, parts, read, slash, stat } from './files.mjs';
 import { check } from './checks.mjs';
+import { ignoredPersonal, requireUntracked } from './git.mjs';
 
 const record = value => value && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' && value.trim();
@@ -27,8 +28,9 @@ function config(file, proposed) {
   }
 }
 
-export function layers(root, proposed) {
+export function layers(root, proposed, personalRoot = root) {
   const all = new Map();
+  if (personalRoot !== root) all.set('personal', config(inside(personalRoot, 'personal/layer.json')));
   for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
     if (!dir.isDirectory() || dir.name === '.git') continue;
     const file = inside(root, dir.name + '/layer.json');
@@ -92,7 +94,12 @@ export function render(body, values) {
 
 // The editor needs the active layers and skill switches without loading every skill.
 export function stackIndex(root, machine = {}, checkout = root, proposed) {
-  const all = layers(root, proposed);
+  // The preview worktree never contains a maintainer's personal files.
+  const local = stat(path.join(checkout, 'personal')) && ignoredPersonal(checkout);
+  if (local) requireUntracked(checkout);
+  const rootFor = name => local && name === 'personal' ? checkout : root;
+  const all = layers(root, proposed, rootFor('personal'));
+  if (local && all.has('personal')) delete all.get('personal').from;
   // A personal clone keeps the same default parent on disk across machines.
   if (machine.variant && all.has('personal')) all.get('personal').on = machine.variant;
   const names = chain(all, all.has('personal') ? 'personal' : machine.variant ?? top(all));
@@ -100,7 +107,7 @@ export function stackIndex(root, machine = {}, checkout = root, proposed) {
   const owner = names.at(-1);
   const view = {
     layers: [...new Set([...names, ...all.keys()])].map(name => ({
-      uncommitted: [], unpushed: null,
+      uncommitted: [], unpushed: null, local: name === 'personal' && local,
       name, on: all.get(name).on, from: all.get(name).from, active: names.includes(name), editable: names.indexOf(name) >= boundary,
     })),
     settings: {}, skills: [], checks: [], errors: [], guides: [], variant: all.get('personal')?.on ?? owner, owner,
@@ -116,7 +123,7 @@ export function stackIndex(root, machine = {}, checkout = root, proposed) {
       settings.set(key, { value, layer: name, about });
     }
     for (const [key, value] of Object.entries(data.skills ?? {})) switches.set(key, { value, layer: name });
-    const dir = path.join(root, name);
+    const dir = path.join(rootFor(name), name);
     if (stat(inside(dir, 'guide.md'))) guides.push(name);
     if (stat(inside(dir, 'entry.md'))) entry = { layer: name, body: read(path.join(dir, 'entry.md')) };
     const skills = inside(dir, 'skills');
@@ -154,7 +161,7 @@ export function stackIndex(root, machine = {}, checkout = root, proposed) {
     content.set(name, new Map());
   }
   view.skills = [...rows.values()];
-  return { root, checkout, view, all, guides, entry, files, content, values, names, boundary, rows };
+  return { root, rootFor, checkout, view, all, guides, entry, files, content, values, names, boundary, rows };
 }
 
 export function resolveStack(root, machine = {}, checkout = root, proposed) {

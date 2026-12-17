@@ -85,7 +85,7 @@ export function importSkills(root, home, view, skills, layer = view.owner) {
     if (stat(dest)) throw Error('Already exists: ' + dest);
     return { source, dest };
   });
-  const temp = fs.mkdtempSync(path.join(root, '.import-'));
+  const temp = fs.mkdtempSync(path.join(root, layer, '.import-'));
   const published = [];
   try {
     for (const { source } of selected) {

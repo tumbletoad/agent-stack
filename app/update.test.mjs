@@ -171,6 +171,134 @@ test('no Git identity, unavailable from, and no upstream', t => {
   assert.deepEqual(status().changes, []);
 });
 
+test('a base maintainer keeps every remote and can use a separate personal repository', t => {
+  const { at, clone, git, cli, layer, put, get, status, advance } = repository(t);
+  clone();
+  git('remote', 'add', 'mirror', '../mirror');
+  const remotes = git('remote', '-v');
+  git('init', '-q', 'personal');
+  layer('personal', { on: 'base', settings: { name: 'mine' } });
+  put('personal/guide.md', 'original');
+  git('-C', 'personal', 'add', '.');
+  git('-C', 'personal', 'commit', '-qm', 'Private');
+  put('personal/guide.md', 'edited');
+  const nested = git('-C', 'personal', 'status', '--porcelain');
+  const exclude = git('rev-parse', '--git-path', 'info/exclude');
+  put(exclude, '/other');
+  cli(0, 'setup', '--maintainer');
+  cli(0, 'setup', '--maintainer');
+  mkdir(at('../.cursor'));
+  cli(0, 'setup', '--home', '.cursor');
+  assert.equal(get(exclude), '/other\n/personal/\n');
+  assert.equal(git('remote', '-v'), remotes);
+  assert.deepEqual(status().layers.map(l => l.editable), [true, true]);
+  assert.equal(status().settings.name.value, 'mine');
+  advance('New base', { 'base/new': 'added' });
+  cli(0, 'update');
+  cli(0, 'update', '--yes');
+  assert.equal(get('base/new'), 'added');
+  assert.equal(get('personal/guide.md'), 'edited');
+  assert.equal(git('-C', 'personal', 'status', '--porcelain'), nested);
+  assert.match(get('../.cursor/rules/agent-stack.mdc'), /personal\/guide.md/);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('maintainer setup refuses tracked personal files', t => {
+  const { clone, git, cli, has } = repository(t, { personal: true });
+  clone();
+  cli(1, 'setup', '--maintainer');
+  assert.equal(git('remote'), 'origin');
+  assert.ok(!has('../.agent-stack/machine.json'));
+});
+
+test('update stops if a Git rule would expose personal files', t => {
+  const { clone, git, cli, put, advance, get, has } = repository(t);
+  clone();
+  cli(0, 'setup', '--maintainer');
+  put('personal/guide.md', 'mine');
+  const rule = '!/personal/\n';
+  advance('Unignore personal', { '.gitignore': rule });
+  assert.match(JSON.parse(cli(1, 'update', '--json')).errors[0], /ignoring personal/);
+  assert.ok(!has('.gitignore'));
+  put('.gitignore', rule);
+  assert.match(JSON.parse(cli(1, 'update', '--json')).errors[0], /ignores personal/);
+  assert.equal(get('personal/guide.md'), 'mine');
+  assert.equal(git('ls-files', 'personal'), '');
+});
+
+test('maintainers merge both remotes without putting personal files into the shared stack', t => {
+  const { at, root, layer, put, get, cli, git, commit, run, status, has } = repository(t);
+  const base = at('../base.git'), company = at('../company.git');
+  git('clone', '-q', '--bare', root, base);
+  layer('company', { on: 'base', from: base });
+  layer('staff', { on: 'company' });
+  put('company/guide.md', 'first');
+  commit('Company');
+  git('clone', '-q', '--bare', root, company);
+  git('remote', 'add', 'origin', company);
+  git('fetch', '-q', 'origin');
+  git('branch', '-u', 'origin/main');
+  const other = at('../colleague');
+  git('clone', '-q', company, other);
+  run(other, process.execPath, ['app/stack.mjs', 'setup']);
+  assert.equal(git('-C', other, 'remote'), '');
+  assert.equal(JSON.parse(get('../colleague/personal/layer.json')).from, company);
+  git('-C', other, 'add', 'personal');
+  assert.match(git('-C', other, 'ls-files', 'personal'), /personal\/layer.json/);
+
+  cli(0, 'setup', '--maintainer', '--variant', 'company', '--home', '.codex');
+  assert.deepEqual(JSON.parse(get('personal/layer.json')), { on: 'company' });
+  cli(0, 'setup', '--variant', 'staff');
+  assert.equal(git('remote', 'get-url', 'origin'), company);
+  assert.deepEqual(status().layers.map(l => l.editable), [false, true, true, true]);
+  cli(0, 'copy', 'greeting/SKILL.md', '--layer', 'company');
+  cli(0, 'copy', 'greeting/SKILL.md');
+  put('personal/skills/greeting/SKILL.md', 'local greeting');
+  put('personal/guide.md', 'private guide');
+  put('company/guide.md', 'pending');
+  function push(remote, file, text) {
+    const dir = remote + '-writer';
+    if (!fs.existsSync(dir)) git('clone', '-q', remote, dir);
+    mkdir(path.dirname(path.join(dir, file)));
+    fs.writeFileSync(path.join(dir, file), text);
+    git('-C', dir, 'add', '-A');
+    git('-C', dir, 'commit', '-qm', 'Change ' + file);
+    git('-C', dir, 'push', '-q');
+  }
+  push(base, 'base/skills/greeting/SKILL.md', 'updated original');
+  push(company, 'staff/guide.md', 'new guide');
+  const hidden = () => {
+    assert.equal(git('ls-files', 'personal'), '');
+    assert.doesNotMatch(git('status', '--porcelain'), /personal/);
+    assert.equal(git('log', '--format=%H', 'HEAD', '--', 'personal'), '');
+    assert.equal(get('personal/guide.md'), 'private guide');
+    assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1);
+  };
+  const preview = JSON.parse(cli(0, 'update', '--json'));
+  assert.deepEqual(preview.incoming.map(i => i.source), ['own', 'from']);
+  assert.equal(preview.owner, 'personal');
+  assert.ok(!has('staff/guide.md'));
+  hidden();
+  cli(0, 'update', '--yes');
+  hidden();
+  assert.equal(get('base/skills/greeting/SKILL.md'), 'updated original');
+  assert.equal(get('staff/guide.md'), 'new guide');
+  assert.equal(get('company/guide.md'), 'pending');
+  assert.equal(get('../.agents/skills/greeting/SKILL.md'), 'local greeting');
+  assert.equal(git('status', '--porcelain'), '');
+  cli(0, 'reviewed', 'greeting', '--layer', 'company');
+  cli(0, 'reviewed', 'greeting');
+  assert.deepEqual(status().skills[0].overrides, []);
+  const head = git('rev-parse', 'HEAD');
+  push(company, 'company/guide.md', 'conflict');
+  cli(1, 'update');
+  hidden();
+  push(company, 'personal/guide.md', 'incoming');
+  assert.match(JSON.parse(cli(1, 'update', '--json')).errors[0], /track personal/);
+  hidden();
+  assert.equal(git('rev-parse', 'HEAD'), head);
+});
+
 test('a base clone becomes personal and registration stays local to the checkout', t => {
   const { at, clone, cli, git, put, get, status, has, upstream, run, home } = repository(t);
   clone();

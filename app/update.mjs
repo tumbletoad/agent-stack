@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { digest, json, stat } from './files.mjs';
-import { git } from './git.mjs';
+import { git, ignoredPersonal, personalExclude, requireUntracked } from './git.mjs';
 import { approve, plan } from './install.mjs';
 import { resolveStack } from './layers.mjs';
 import { machineFor } from './machine.mjs';
@@ -31,10 +31,14 @@ function checkout(root) {
 
 // A private index preserves both versions of a partly staged file. Even
 // write-tree may refresh the index, so use the copy from the first read.
-function trees(root, copy) {
+function trees(root, copy, maintainer) {
   const old = process.env.GIT_INDEX_FILE;
   process.env.GIT_INDEX_FILE = copy;
   try {
+    if (maintainer) requireUntracked(root);
+    if ((maintainer || personalExclude(root).present) && !ignoredPersonal(root)) {
+      throw Error('Git no longer ignores personal/. Check the rules in .gitignore.');
+    }
     const staged = git(root, 'write-tree');
     git(root, 'add', '-A');
     return [staged, git(root, 'write-tree')];
@@ -55,12 +59,12 @@ function checkpoint(root, before, [staged, work]) {
 
 // Hold Git's index lock across the final comparison and publication. A
 // concurrent git add must never be overwritten by our earlier snapshot.
-function publish(root, { branch, before, index }, local, saved) {
+function publish(root, { branch, before, index, maintainer }, local, saved) {
   const lock = index + '.lock';
   fs.copyFileSync(index, lock, fs.constants.COPYFILE_EXCL);
   try {
     const now = checkout(root);
-    if (now.before !== before || now.branch !== branch || json(trees(root, lock)) !== json(local)) {
+    if (now.before !== before || now.branch !== branch || json(trees(root, lock, maintainer)) !== json(local)) {
       throw Error('Checkout changed. Preview update again.');
     }
     if (saved !== before) git(root, 'update-ref', 'HEAD', saved, before);
@@ -127,7 +131,8 @@ export function update(root, home, options = {}) {
       const current = plan(root, home);
       const copy = path.join(temp, 'index');
       fs.copyFileSync(index, copy);
-      const local = trees(root, copy);
+      const maintainer = current.view.layers.some(layer => layer.local);
+      const local = trees(root, copy, maintainer);
       const saved = checkpoint(root, before, local);
       git(root, 'worktree', 'add', '--detach', source, saved);
       const dir = git(source, 'rev-parse', '--absolute-git-dir');
@@ -135,7 +140,12 @@ export function update(root, home, options = {}) {
       function integrate(...args) {
         const item = fetch(root, dir, !options.yes, ...args);
         incoming.push(item);
-        if (item.commits.length) merge(source, item);
+        if (!item.commits.length) return;
+        if (maintainer && git(source, 'log', '-1', '--full-history', '--format=%H', 'HEAD..' + item.sha, '--', ':(icase)personal')) {
+          throw Error('The incoming changes track personal/. Update stopped to protect your personal layer.');
+        }
+        merge(source, item);
+        if (maintainer && !ignoredPersonal(source)) throw Error('The update would stop Git from ignoring personal/.');
       }
       const tracking = git(root, 'for-each-ref', '--format=%(upstream:remotename) %(upstream:remoteref)', 'refs/heads/' + branch);
       if (tracking) integrate('own', ...tracking.split(' '));
@@ -153,7 +163,7 @@ export function update(root, home, options = {}) {
       const tree = git(source, 'rev-parse', 'HEAD^{tree}');
       result.approval = digest(json([before, branch, local, incoming, tree, current.approval, result.approval]));
       return approve(home, 'update', result, options, () => {
-        publish(root, start, local, saved);
+        publish(root, { ...start, maintainer }, local, saved);
         if (head(source) !== saved) git(root, 'merge', '--ff-only', '--no-overwrite-ignore', head(source));
       });
     } finally {

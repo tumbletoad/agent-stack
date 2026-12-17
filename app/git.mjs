@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { stat } from './files.mjs';
+import path from 'node:path';
+import { read, stat } from './files.mjs';
 
 function run(root, args, encoding, input) {
   const result = spawnSync('git', args, {
@@ -8,12 +9,29 @@ function run(root, args, encoding, input) {
       GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=10', GIT_MERGE_AUTOEDIT: 'no' },
   });
   if (result.error) throw result.error;
+  if (args[0] === 'check-ignore' && result.status === 1) return '';
   if (result.status !== 0) throw Error('git ' + args[0] + ': ' + String(result.stderr || result.stdout).trim());
   return result.stdout;
 }
 
 export function git(root, ...args) {
   return run(root, args, 'utf8').trimEnd();
+}
+
+export function ignoredPersonal(root) {
+  return !!stat(root + '/.git') && !!git(root, 'check-ignore', '--no-index', 'personal/');
+}
+
+export function personalExclude(root) {
+  const file = path.resolve(root, git(root, 'rev-parse', '--git-path', 'info/exclude'));
+  const rules = stat(file) ? read(file) : '';
+  return { file, rules, present: rules.split(/\r?\n/).includes('/personal/') };
+}
+
+export function requireUntracked(root) {
+  if (git(root, 'ls-files', '--', ':(icase)personal')) {
+    throw Error('This repository tracks personal/. Use a checkout without a tracked personal layer.');
+  }
 }
 
 export function committed(root, path) {
@@ -42,6 +60,7 @@ export function counts(root, view) {
   const pending = upstream && git(root, 'for-each-ref', '--format=%(objectname)', upstream);
   const files = pending ? git(root, 'log', '--format=%x00%H', '--name-only', '-z', pending + '..HEAD') : '';
   for (const layer of view.layers) {
+    if (layer.local) continue;
     const prefix = layer.name + '/';
     layer.uncommitted = changed.filter(line => line.startsWith(prefix, 3)).map(line => line.slice(3 + prefix.length));
     layer.unpushed = pending ? files.split(/\0(?=[a-f0-9]{40}\0)/).filter(commit =>
