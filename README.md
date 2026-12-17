@@ -39,7 +39,11 @@ Do you already have skills, for example only in Codex? **Import** on the **Skill
 
 From then on the repository is yours. The **Changes** page brings in updates from this base when you ask for them and keeps your own versions. Push afterwards to save them. On another computer, clone your own repository and run `setup` there.
 
-For a team, put a layer such as `company/` between the two, in the team's own repository. Its `layer.json` has `"on": "base"` and this repository's address as `from`. Everyone clones the team's repository and gets a personal layer on top. Whoever maintains it takes base updates with `git pull --no-rebase https://github.com/tumbletoad/agent-stack main`, and does not run `setup` in that clone.
+### For a team
+
+Put a layer such as `company/` between the two, in the team's own repository. Its `layer.json` has `"on": "base"` and this repository's address as `from`. Everyone clones the team's repository, runs `setup`, and gets a personal layer on top.
+
+If you maintain that repository, run `node app/stack.mjs setup --maintainer` instead. Your clone stays connected to the team's repository, and an edit in `company/` works on your computer after an install. Your `personal/` folder stays out of every commit, so nobody else gets it and nothing backs it up. To keep its history, make `personal/` a private Git repository of its own. An update brings in both your colleagues' changes and the base's. This works for a clone of Agent Stack itself too.
 
 ## What is in the base
 
@@ -63,7 +67,7 @@ Use Node 22 or newer and Git. Run `node app/stack.mjs` with a command from this 
 | Command | What it does |
 |---|---|
 | `status [--json] [--variant name]` | Show layers, settings, skills, provider homes, changes and checks |
-| `setup` | Register this clone. Choose a parent with `--variant name` and select homes with `--home .codex --home .claude`. Name the tool for another folder, as in `--home claude=.work/claude` |
+| `setup` | Register this clone. Choose a parent with `--variant name` and select homes with `--home .codex --home .claude`. Name the tool for another folder, as in `--home claude=.work/claude`. Add `--maintainer` to keep the remote and leave `personal/` out of Git |
 | `apply [--json]` | Preview an install. Run again with `--yes` to install what you saw |
 | `update [--json]` | Fetch and preview without changing anything. Run again with `--yes` to commit pending edits locally, merge and install. Nothing gets pushed |
 | `restore` | Undo the last install. Stops if a target changed since then |

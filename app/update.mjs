@@ -116,7 +116,7 @@ function merge(dir, { source, sha }) {
       git(dir, 'restore', '--source=HEAD', '--staged', '--worktree', '--', name);
     }
   }
-  git(dir, ...author, 'commit', '-m', source === 'own' ? 'Merge personal stack changes' : 'Update the underlying stack');
+  git(dir, ...author, 'commit', '-m', source === 'own' ? "Merge changes from the stack's own remote" : 'Update the underlying stack');
 }
 
 export function update(root, home, options = {}) {

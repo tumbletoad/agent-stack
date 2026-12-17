@@ -21,6 +21,7 @@ A stack is one git repository with one folder per layer, such as `base/`, a comp
 | `copy <skill>/<file>` | Copies a file from a lower layer into the owner's layer |
 | `reviewed <skill>` | Records that the owner's version was compared with the current original |
 | `open` | Opens the page where the owner can look around, edit, and install with one button |
+| `setup --maintainer` | For someone who develops a shared stack. It keeps the clone connected to that stack's repository and leaves `personal/` out of Git |
 | `setup --home <tool>=<folder>` | Adds a provider folder that was not found. Name every other folder again with its own `--home`, because the list replaces the old one |
 
 - Edit only in the layers that `status` calls editable. Never edit an installed copy in `~/.agents/skills`.
@@ -84,7 +85,8 @@ Copy only the files you change. The others keep getting updates.
 ## Choose the layer
 
 - A change only the owner wants goes in `personal/`.
-- A change the whole company needs goes in the company's layer, and one that helps anyone goes in the base. Make it in a clone of that layer's own repository, following its rules, and let it come back with an update. Offer this. Don't publish the owner's private facts with it.
+- A change the whole company needs goes in the company's layer, and one that helps anyone goes in the base. Make it in a clone of that layer's own repository, following its rules, and let it come back with an update. In a maintainer's checkout, edit the layer directly. Offer this. Don't publish the owner's private facts with it.
+- **A maintainer's checkout** has the shared repository as `origin`, and `status --json` marks `personal` as `local`. What you commit outside `personal/` reaches everyone who uses that stack, so keep the owner's own facts in `personal/`. Git doesn't back that folder up. Offer to make it a private repository of its own.
 - A lower layer never names what only a higher layer has.
 - A stack built on a private one is as private as that one. Never push it to a public place.
 

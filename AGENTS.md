@@ -1,6 +1,6 @@
 # Agent Stack
 
-**Someone asks you to set up, update, or change their stack → follow `base/skills/manage-stack/SKILL.md`, not the rest of this file.** The same goes for a clone that has a `personal/` folder or a company's layer. It is that owner's private stack, and private facts belong in those layers.
+**Someone asks you to set up, update, or change their stack → follow `base/skills/manage-stack/SKILL.md`, not the rest of this file.** The same goes for a clone that has a `personal/` folder or a company's layer. Private facts belong in those layers, never in `base/`.
 
 The rest is for work on the base itself: the public, shared part of an agent setup. Agents write and maintain it for agents. Read `base/skills/base-agent/SKILL.md` first. `VISION.md` says what the project aspires to be.
 
