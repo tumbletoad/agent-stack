@@ -27,13 +27,13 @@ function tree(root, layers, only) {
       if (end > 0) visible.add(file.slice(0, end + 1));
     }
   }
-  return active.map(({ name: layer, editable }) => {
+  return active.map(({ name: layer, editable, local }) => {
     const files = [];
     function walk(prefix) {
       for (const item of fs.readdirSync(path.join(root, layer, prefix), { withFileTypes: true })) {
         const key = prefix + item.name;
         if (item.name.toLowerCase() === '.git') continue;
-        if (visible && !visible.has(layer + '/' + key + (item.isDirectory() ? '/' : ''))) continue;
+        if (!local && visible && !visible.has(layer + '/' + key + (item.isDirectory() ? '/' : ''))) continue;
         if (item.isDirectory() && (!only || only.startsWith(key + '/'))) walk(key + '/');
         if (item.isFile() && (!only || only === key) && /\.(md|json|txt)$/i.test(key)) {
           try { parts(key); } catch { continue; }

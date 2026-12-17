@@ -177,6 +177,46 @@ test('layer.json must still load before a save can replace it', async t => {
   assert.equal((await api('status')).settings.count.value, 5);
 });
 
+test('a maintainer edits and compares local files while settings and imports default to personal', async t => {
+  const { root, home, api, layer, put, get, git, commit } = await page(t, false);
+  git('init', '-q');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.invalid');
+  layer('company', { on: 'base', from: 'upstream', settings: { count: 5 }, skills: { example: 'off' } });
+  commit('Company');
+  git('init', '-q', 'personal');
+  layer('personal', { on: 'company' });
+  put('personal/.git/private.txt', 'hidden');
+  setup(root, home, { maintainer: true });
+  const before = await api('status');
+  assert.equal(before.owner, 'personal');
+  assert.equal(before.layers.at(-1).local, true);
+  assert.equal(before.settings.count.value, 5);
+  assert.equal(before.skills[0].enabled, false);
+  await api('setting', { key: 'count', value: 7, previous: before.settings.count });
+  await api('switch', { key: 'example', value: 'on', previous: before.skills[0].rule });
+  const data = JSON.parse(get('personal/layer.json'));
+  assert.equal(data.settings.count, 7);
+  assert.equal(data.skills.example, 'on');
+  await api('copy', { skill: 'example', file: 'SKILL.md' });
+  const file = { layer: 'personal', path: 'skills/example/SKILL.md' };
+  assert.deepEqual((await api('files')).layers.at(-1).files, ['layer.json', file.path]);
+  await assert.rejects(api('read', { ...file, path: '.git/private.txt' }), /Unknown layer file/);
+  const { text, revision, layers } = await api('read', file);
+  assert.deepEqual(layers, ['base', 'personal']);
+  await api('save', { ...file, revision, text: 'private' });
+  assert.equal(get('personal/' + file.path), 'private');
+  assert.equal((await api('read', { ...file, reviewed: true })).text, text);
+  assert.deepEqual((await api('status')).layers.at(-1).uncommitted, []);
+  put('../.codex/skills/mine/SKILL.md', 'mine');
+  put('../.codex/skills/shared/SKILL.md', 'shared');
+  await api('import', { skills: [{ name: 'mine' }] });
+  assert.equal(get('personal/skills/mine/SKILL.md'), 'mine');
+  assert.equal(git('status', '--porcelain'), '');
+  await api('import', { skills: [{ name: 'shared' }], layer: 'company' });
+  assert.equal(get('company/skills/shared/SKILL.md'), 'shared');
+});
+
 test('settings reset, switches, copy and review share the command state', async t => {
   const { api, put, get, git, commit } = await page(t);
   git('init', '-q');

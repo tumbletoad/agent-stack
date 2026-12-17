@@ -54,7 +54,7 @@ function diagram(view, layers, rows) {
 function setup(app) {
   const { view } = app;
   const layers = view.layers.filter(l => l.active).reverse();
-  const rows = layers.map(({ name, on, editable, uncommitted, unpushed }) => {
+  const rows = layers.map(({ name, on, editable, local, uncommitted, unpushed }) => {
     const count = view.skills.filter(s => s.layers.includes(name)).length;
     async function open(changed) {
       let path = 'guide.md';
@@ -71,7 +71,8 @@ function setup(app) {
     return node('div', 'ov-layer tone-' + tone(view, name),
       node('span', 'ov-dot'),
       node('span', 'ov-label', button(name, () => open(false), 'ov-name'),
-        node('span', '', on ? 'Based on ' + on : 'Base layer', ' · ', countOf(count, 'skill'))),
+        node('span', '', on ? 'Based on ' + on : 'Base layer', ' · ', countOf(count, 'skill')),
+        local && node('span', '', 'Only on this computer')),
       node('span', 'ov-access', icon(editable ? 'edit' : 'lock'), editable ? 'Editable' : 'Read-only'),
       changes, !!unpushed && node('span', 'ov-hint', countOf(unpushed, 'unpushed commit')));
   });
