@@ -1,10 +1,45 @@
-# agent-stack
+# Agent Stack
 
-Shared rules and skills for coding agents: Claude Code, Codex, Antigravity, Cursor, and Grok.
+**Decide once how your coding agents work. Make it your own, and keep getting updates.**
 
-It holds how agents should work. It holds nothing about you. Your accounts, machines, models, and private skills go in a stack of your own, layered on top of this one.
+Coding agents do better work when they know how you want it done. But everyone writes those instructions from zero, every tool wants its own copy, and from the moment you change someone else's setup, you stop getting their improvements.
 
-## What is in it
+Agent Stack gives you a ready-made base of rules and skills, and a way to build your own on top of it:
+
+- **A base that works.** How agents divide work, check it, write about it, and decide when to ask you.
+- **Layers on top.** A company adds what its people share, and you add what is yours. The higher layer always wins, so you can change anything.
+- **Updates without losing your changes.** Improvements to the base come in when you want them, and your own versions stay in place.
+- **One setup for every tool.** Claude Code, Codex, Antigravity, Cursor, and Grok all follow the same rules.
+- **A small local app.** See what your agents follow and where it comes from, change it, and install it. It needs Git and Node, and nothing else.
+
+![The Overview page: the active layers on the left, and the coding agents found on this computer on the right](docs/overview.png)
+
+The base knows nothing about you. Your accounts, machines, and private skills stay in your own private repository. [The vision](VISION.md) describes where this is going.
+
+## Let your agent set it up
+
+Paste this into your coding agent:
+
+```text
+Set up Agent Stack for me. Clone https://github.com/tumbletoad/agent-stack and follow its AGENTS.md. Keep the instructions and skills I already have, and show me what will change before you install anything.
+```
+
+It sorts what you already have into your own layer, waits for your approval, and offers to save the result in a private repository of your own.
+
+## Build your own stack
+
+Prefer to do it by hand? You need Git, Node 22 or newer, and an empty private repository. Don't use GitHub's fork button, because a fork of a public repository is public too.
+
+1. Clone this repository: `git clone https://github.com/tumbletoad/agent-stack ~/agent-stack`. Any folder works.
+2. In that folder, run `node app/stack.mjs setup`. It adds a `personal/` layer for your own rules and skills. It also disconnects the clone from this repository, so you can't push private things here.
+3. Run `node app/stack.mjs open`. Look around, change what you want, and install from the **Changes** page. You see every change before it happens.
+4. Commit, and push to your private repository: `git add -A`, `git commit -m "Start my stack"`, `git remote add origin <your repository>`, `git push -u origin main`.
+
+From then on the repository is yours. The **Changes** page brings in updates from this base when you ask for them and keeps your own versions. Push afterwards to save them. On another computer, clone your own repository and run `setup` there.
+
+For a team, put a layer such as `company/` between the two, in the team's own repository. Its `layer.json` has `"on": "base"` and this repository's address as `from`. Everyone clones the team's repository and gets a personal layer on top. Whoever maintains it takes base updates with `git pull --no-rebase https://github.com/tumbletoad/agent-stack main`, and does not run `setup` in that clone.
+
+## What is in the base
 
 | Part | What it does |
 |---|---|
@@ -14,21 +49,6 @@ It holds how agents should work. It holds nothing about you. Your accounts, mach
 | [Playbooks](base/skills/base-agent/playbooks) | Steps for one kind of task, such as a bug fix, a refactoring, or shipping a PR |
 | `principle-*` skills | One engineering principle each, read when a line in the base agent is not enough |
 | Other skills | Git workflow, technical writing, benchmarks, plan review, council, swarm, and a decision log |
-
-## Build your own stack
-
-You need Git, Node 22 or newer, and an empty private repository. Don't use GitHub's fork button, because a fork of a public repository is public too.
-
-1. Clone this repository: `git clone https://github.com/tumbletoad/agent-stack ~/agent-stack`. Any folder works.
-2. In that folder, run `node app/stack.mjs setup`. It adds a `personal/` layer for your own rules and skills. It also disconnects the clone from this repository, so you can't push private things here.
-3. Run `node app/stack.mjs open`. Look around, change what you want, and install from the **Changes** page. You see every change before it happens.
-4. Commit, and push to your private repository: `git add -A`, `git commit -m "Start my stack"`, `git remote add origin <your repository>`, `git push -u origin main`.
-
-From then on the repository is yours. The **Changes** page brings in updates from this base when you ask for them and keeps your own versions. Push afterwards to save them. On another computer, clone your own repository and run `setup` there.
-
-Your coding agent can do all of this. Give it this page and ask it to set up your stack.
-
-For a team, put a layer such as `company/` between the two, in the team's own repository. Its `layer.json` has `"on": "base"` and this repository's address as `from`. Everyone clones the team's repository and gets a personal layer on top. Whoever maintains it takes base updates with `git pull --no-rebase https://github.com/tumbletoad/agent-stack main`, and does not run `setup` in that clone.
 
 ## How the layers work
 

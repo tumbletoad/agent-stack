@@ -44,7 +44,8 @@ A stack is one git repository with one folder per layer, such as `base/`, a comp
 4. Write `personal/guide.md` with the facts agents need. Ask only for what you can't find out.
 5. Show what `apply` would change and what it would replace. Install after approval. Keep the old setup until the owner says it can go.
 6. Start a fresh session of each provider and check that it finds the base agent and the guides.
-7. Explain in a few sentences where the owner's own things live, how to update, and how to undo. Show the layers as a small picture.
+7. Offer to save the stack in a private repository of the owner's own, so it has a backup and works on another computer. It becomes `origin`. Create it only after a yes, and never as a fork, because a fork of a public repository is public.
+8. Explain in a few sentences where the owner's own things live, how to update, and how to undo. Show the layers as a small picture.
 
 ## Update
 
