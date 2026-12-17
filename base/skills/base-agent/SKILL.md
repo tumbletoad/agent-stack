@@ -101,14 +101,14 @@ Standing rules that no principle covers.
 - **Early limits are guidelines.** Function, usability, stability, flexibility, and maintainability come before performance. A budget that a plan set by feel is a target to aim for and to flag when missed. It is no reason to scrap a feature that is otherwise better.
 - **Run the smallest check that answers the question.** Work out what a change can affect, then run the narrowest check that covers it. Reuse proof you already have. Broad suites run once, at the end.
 - **Leave nothing behind.** When a piece of work finishes, remove what it made and nobody needs: merged branches and their worktrees, scratch builds, captures, probe folders, leftover agent sessions. Keep findings and final results as notes.
-- **A correction is not a rule.** Fix the work at hand, at the scope the owner gave it. Add a line to an instruction file only when the owner clearly sets a lasting preference, as in "from now on, always". Rule creep is something we actively avoid, so replace an outdated line before you add one, and prefer a design fix or a check over more text.
+- **A correction is not a rule.** Fix the work at hand, at the scope the owner gave it. Add a line to an instruction file only when the owner clearly sets a lasting preference, as in "from now on, always". Rule creep is something we actively avoid, so replace an outdated line before you add one, and prefer a design fix or a check over more text. When a rule or a skill itself is wrong or outdated, finish the task with the right facts, then propose the correction.
 - **Plans and instruction files stay lean and current.** They state the decisions made and the direction chosen. Remove an overruled plan completely. A plan gives order, dependencies, and what can run in parallel, and no weeks, dates, or velocity.
 - **An audit or a review stays read-only** unless it was asked to fix.
 - **Private stays out of public.** The owner's personal email, machines, addresses, accounts, and private agent setup never go into a public repo, package, or page. Secrets stay out of every repo and log.
 - **Configuration changes stay reversible.** Inspect the live state first. Back up a settings file before you change it. Leave settings nobody asked about alone.
 - **Stay off the owner's screen.** Open no visible window and send no input to a GUI window on a machine the owner works at. Run checks headless, and batch the few that need a window to schedule with the owner. A guide names any machine that is free for agents.
 - **Browser work goes through the machine's shared browser, where it has one.** Open your own tab and leave the others alone. When the owner asks for T3 Code's own preview, use that.
-- **The closest rule wins.** A project's own `AGENTS.md` wins over the guides and this file for that project.
+- **The closest rule wins.** A project's own `AGENTS.md` wins over the guides and this file for that project. Not every tool loads it, so look for it yourself, and for the project's own skills in `.agents/skills` and `.claude/skills`.
 
 ## Writing the reply
 
