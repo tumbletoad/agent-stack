@@ -3,8 +3,8 @@
   margin: 24px auto; gap: 18px;
 }
 .skills-page :is(.heading, .summary, .tools, .tags) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
-.skills-page .heading { justify-content: space-between }
-.skills-page .summary { color: var(--sub); font-size: 13px }
+.skills-page .heading { gap: 16px }
+.skills-page .summary { margin-left: auto; color: var(--sub); font-size: 13px }
 .skills-page .summary > svg { color: var(--blue) }
 .skills-page .card { display: flex; flex-direction: column; min-height: 0 }
 .skills-page .tools { padding: 14px 16px; border-bottom: 1px solid var(--line); gap: 10px }
@@ -26,7 +26,7 @@
 .skills-page th:nth-child(4) { width: 78px }
 .skills-page th:nth-child(5) { width: 83px }
 .skills-page th:nth-child(6) { width: 144px }
-.skills-page th:nth-child(7) { width: 64px }
+.skills-page th:nth-child(7) { width: 78px }
 .skills-page :is(th, td):is(:nth-child(5), :last-child) { text-align: center }
 .skills-page .uniform :is(td, th):nth-child(6) { display: none }
 .skills-page .description { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
@@ -36,6 +36,8 @@
 .skills-page [aria-description]:not(button) { cursor: help }
 .skills-page :is(.tag, .state) { white-space: nowrap }
 .skills-page .tags { gap: 4px }
+.skills-page .source { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); font-size: 13px }
+.skills-page .source + .source { margin-left: 4px }
 .skills-page .tag:not(.active) { background: transparent; box-shadow: inset 0 0 0 1px var(--line) }
 .skills-page .state { display: inline-flex; gap: 6px; align-items: center; color: var(--sub); font-size: 13px }
 .skills-page .state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--dot, var(--quiet)) }
@@ -49,7 +51,7 @@
   .skills-page :is(th, td) { padding-inline: 6px; font-size: 13px }
   .skills-page th:nth-child(3) { width: 14% }
   .skills-page th:nth-child(6) { width: 122px }
-  .skills-page th:nth-child(7) { width: 54px }
+  .skills-page th:nth-child(7) { width: 68px }
 }
 @media (max-width: 960px) {
   .skills-page { margin-block: 18px; gap: 12px }
@@ -60,7 +62,7 @@
   .skills-page tr { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px;
     padding: 12px 14px; border-bottom: 1px solid var(--rule) }
   .skills-page tr td, .skills-page tr td:first-child { padding: 0; height: auto; border: 0; font-size: 12px }
-  .skills-page tr td:first-child { width: calc(100% - 46px); font-size: 14px }
+  .skills-page tr td:first-child { width: calc(100% - 58px); font-size: 14px }
   .skills-page .name { white-space: normal; overflow-wrap: anywhere }
   .skills-page td:nth-child(2) { max-width: none; width: 100%; font-size: 13px }
   .skills-page .description { white-space: normal }
@@ -74,4 +76,44 @@
   .skills-page .filter, .skills-page .order { flex: 1 }
   .skills-page select { font-size: 13px; padding-right: 0 }
   .skills-page .summary { gap: 5px }
+}
+
+.imports {
+  width: min(760px, 94vw); max-height: 88dvh; padding: 0; color: var(--ink);
+  box-shadow: 0 16px 70px #080f2540; overflow-wrap: anywhere;
+}
+.imports[open] { display: flex; flex-direction: column }
+.imports::backdrop { background: #0b132954 }
+.imports .intro { padding: 20px 24px 17px }
+.imports h2 { font-size: 21px; margin-bottom: 5px }
+.imports p, .imports .muted { color: var(--sub); font-size: 13px }
+.imports .import-list { overflow: auto; border-block: 1px solid var(--line) }
+.imports .import-row {
+  display: grid; grid-template-columns: 17px minmax(0, 1fr) fit-content(44%);
+  gap: 8px 14px; align-items: center; padding: 13px 24px;
+}
+.imports .import-row + .import-row { border-top: 1px solid var(--rule) }
+.imports .import-row:has(:checked[type=checkbox]) { background: var(--wash) }
+.imports .import-row:has(:disabled[type=checkbox]) { background: var(--inset) }
+.imports .detail button { font-weight: 600; white-space: normal; text-align: left; color: var(--ink) }
+.imports .detail button:hover { color: var(--blue) }
+.imports .detail p:empty, .imports .problem:empty { display: none }
+.imports .problem { color: var(--red) }
+.imports > .problem { padding: 10px 24px 0 }
+.imports :is(.sources, .sources span) { display: flex; align-items: center; gap: 6px; font-size: 13px }
+.imports .import-row .sources { justify-content: end; flex-wrap: wrap; gap: 8px 16px }
+.imports .sources svg { flex: none }
+.imports .sources label { cursor: pointer; color: var(--ink) }
+.imports input { margin: 0; min-height: 0; width: 15px; height: 15px; accent-color: var(--brand) }
+.imports input:enabled { cursor: pointer }
+.imports pre {
+  grid-column: 2 / -1; max-height: 28vh; overflow: auto; white-space: pre-wrap;
+  background: var(--inset); padding: 12px; font-size: 13px; border: 1px solid var(--line); border-radius: 8px;
+}
+.imports .actions { justify-content: end; padding: 15px 24px; gap: 10px }
+.imports .actions label { margin-right: auto }
+@media (max-width: 640px) {
+  .imports :is(.intro, .import-row, .actions) { padding-inline: 14px }
+  .imports .import-row { grid-template-columns: 17px minmax(0, 1fr) }
+  .imports .import-row .sources { grid-column: 2; justify-content: start }
 }

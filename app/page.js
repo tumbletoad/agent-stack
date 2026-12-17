@@ -85,7 +85,7 @@ function checkUpdates() {
     preview.checking = false;
     navigation();
     if (app.route.page === 'Overview') $('.ov-next')?.replaceWith(nextStep(app));
-    if (app.route.page === 'Changes') changes(app);
+    if (app.route.page === 'Changes') changes(app, true);
   });
 }
 

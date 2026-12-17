@@ -71,19 +71,26 @@ function previewRow(plan, row, controls) {
   const existing = files.some(f => f.action === 'conflict');
   const removed = files.length && files.every(f => f.removing) && !plan.skills.find(s => s.name === skill)?.enabled;
   const edited = files.some(f => plan.conflicts.some(c => c.path === f.path && c.reason.startsWith('edited')));
-  const added = files.length && files.every(f => f.action === 'add') &&
-    (!skill || files.some(f => f.path.startsWith('.agents/skills/')));
+  const added = files.length && files.every(f => f.action === 'add' || f.from) &&
+    (!skill || files.some(f => f.action === 'add' && f.path.startsWith('.agents/skills/')));
   const [tone, action] = removed ? ['red', 'Removed'] : existing ? ['amber', 'Replaces existing']
     : added ? ['green', 'New'] : ['blue', original && !files.length ? 'Original changed' : 'Changed'];
+  const copies = files.filter(f => f.from).map(f => {
+    const p = plan.homes.find(p => p.home === f.from);
+    const where = p ? providerNames[p.tool] + ' (' + p.home + ')' : 'the shared skills folder';
+    const detail = f.removing ? 'Removes the separate copy in ' : 'Replaces the copy in ';
+    return node('p', f.action === 'conflict' ? 'edited' : '', detail, where,
+      f.action === 'conflict' ? '. Its contents differ from the stack.' : '.');
+  });
   const choices = files.filter(f => controls.has(f.path)).map(f => node('div', 'choice',
-    files.length > 1 && code(f.path), controls.get(f.path)));
+    (skill || files.length > 1) && code(f.path), controls.get(f.path)));
   return node('div', 'change-row',
     node('div', 'line', provider ? logo(provider.tool) : icon(skill ? 'skill' : 'file'),
       node('b', '', title), !skill && note(provider?.home ?? files[0].path),
       node('span', 'tag ' + tone, action)),
     original && node('p', '', 'You have your own copy. Compare it with the updated original after installing.'),
     edited && node('p', 'edited', 'Edited after installation. Agent Stack will back up this version.'),
-    row.compare, choices);
+    copies, row.compare, choices);
 }
 
 function group(title, symbol, rows, plan, controls, commits) {
@@ -126,7 +133,7 @@ function originals(app, rows) {
   return reviews;
 }
 
-export function changes(app) {
+export function changes(app, checked = false) {
   const { view, preview, api, refresh, notice } = app;
   const { plan, updating, pending, sources, rows } = selection(app);
   const { conflicts, errors } = plan;
@@ -141,6 +148,9 @@ export function changes(app) {
   const heading = node('div', 'heading',
     node('h1', '', 'Changes', rows.length > 0 && node('span', 'count', rows.length)),
     node('span', preview.error ? 'failure' : 'muted', status), check);
+  // Finishing a background check must not clear choices for the same local plan.
+  const current = app.main.querySelector('.changes-page .heading');
+  if (checked && current && !sources.length && !preview.error) return current.replaceWith(heading);
   const commits = sources.map(item => node('div', 'source',
     node('b', '', (item.source === 'own' ? 'Your remote stack' : 'Underlying stack') + ' · ' + item.name),
     item.commits.map(text => node('div', '', code(text.split(' ')[0]), text.slice(text.indexOf(' ') + 1)))));

@@ -1,5 +1,6 @@
 import { node, note, code, button, select, iconButton, menu, tooltip } from './ui.js';
 import { icon, tone } from './visual.js';
+import { importDialog } from './imports.js';
 import { skillSwitch, switchSkill } from './skills.js';
 import { diff, scrollPosition } from './diff.js';
 import { tree } from './tree.js';
@@ -78,16 +79,22 @@ function review(app, row, layer) {
 
 function copyTo(app, controls, skill, file, editable) {
   const { layer, outside } = app.route;
+  if (outside) {
+    const item = app.view.outside.find(s => s.path === outside);
+    if (item?.reason || item?.error) controls.append(note(item.reason || item.error));
+    else controls.append(button('Import', () => importDialog(app, skill, outside), 'primary'));
+    return;
+  }
   const { layers } = app.file.detail;
   const groups = app.file.inventory.layers;
   const targets = groups.slice(groups.findIndex(g => g.layer === layer) + 1)
     .filter(g => g.editable && !layers.includes(g.layer)).map(g => g.layer);
-  if (!targets.length || outside && app.view.skills.some(s => s.name === skill)) return;
+  if (!targets.length) return;
   const dest = select('Copy destination', targets, targets.at(-1));
   if (targets.length > 1) controls.append(dest);
   const copy = iconButton('copy', 'Copy to my layer', async () => {
     if (!app.discard()) return;
-    await app.api('copy', { skill, layer: dest.value, source: outside || layer, file });
+    await app.api('copy', { skill, layer: dest.value, source: layer, file });
     await app.refresh({ page: 'Editor', layer: dest.value, path: 'skills/' + skill + '/' + (file ?? 'SKILL.md') });
   }, editable ? '' : 'primary');
   if (!editable) copy.append('Copy to my layer');

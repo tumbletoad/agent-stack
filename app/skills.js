@@ -1,4 +1,5 @@
-import { icon, tone } from './visual.js';
+import { candidates, importDialog } from './imports.js';
+import { icon, logo, tone } from './visual.js';
 import { node, note, button, select, table, countOf, tooltip } from './ui.js';
 
 let query = '', filter = '', sort = 'Skill', direction = 1;
@@ -49,7 +50,12 @@ export function skillSwitch(app, s) {
 }
 
 function tags(view, s) {
-  if (s.path) return note('Outside');
+  if (s.path) return node('div', 'tags', s.copies.map(copy => {
+    const p = view.homes.find(p => p.home === copy.from);
+    const tag = node('span', 'source', logo(p?.tool), copy.from);
+    tag.title = '~/' + copy.path;
+    return tag;
+  }));
   const source = s.rule.value === 'on' ? s.versions.findLast(l => s.layers.includes(l)) : s.rule.value;
   return node('div', 'tags', view.layers.filter(l => l.name === source || s.layers.includes(l.name)).map(l => {
     const active = l.name === source;
@@ -61,19 +67,17 @@ function tags(view, s) {
 
 export function skills(app) {
   const { view, main, openSkill } = app;
-  const rows = [...view.skills];
-  const known = new Set(rows.map(s => s.name));
-  for (const s of view.outside) {
-    if (!known.has(s.name)) rows.push(s);
-    known.add(s.name);
-  }
+  const outside = candidates(view);
+  const available = outside.filter(s => !s.disabled).length;
+  const rows = [...view.skills, ...outside];
   const conflicts = view.skills.filter(s => state(s) === 'Conflict').length;
   const states = new Set(view.skills.map(state));
-  const common = states.size === 1 ? state(view.skills[0]) : null;
+  const common = !outside.length && states.size === 1 ? state(view.skills[0]) : null;
   const summary = conflicts > view.skills.length / 2
     ? countOf(conflicts, 'skill') + (conflicts === 1 ? ' has' : ' have') + ' files that need a decision.'
     : common && 'All skills: ' + common.toLowerCase();
   const heading = node('div', 'heading', node('h1', '', 'Skills'),
+    available > 0 && button([icon('install'), 'Import ' + countOf(available, 'skill')], () => importDialog(app)),
     summary && node('div', 'summary', icon('info'), tooltip(note(summary), explain[common]),
       view.registered && view.changes.length > 0 && button(['Changes', icon('right')], () => app.go({ page: 'Changes' }), 'link')));
   const search = node('input', 'search');
@@ -88,7 +92,7 @@ export function skills(app) {
   const panel = node('div', 'scroll skills');
   count.setAttribute('role', 'status');
   const columns = {
-    Skill: s => s.name, Description: s => s.description, Layers: s => s.layers?.join(' ') ?? 'Outside',
+    Skill: s => s.name, Description: s => s.description, Layers: s => s.layers?.join(' ') ?? s.copies.map(c => c.from).join(' '),
     Mode: s => s.manual ? 'Manual' : 'Auto', 'Used by': s => s.usedBy?.length ?? 0,
     State: state, On: s => Number(!!s.enabled),
   };
@@ -119,11 +123,16 @@ export function skills(app) {
     const body = matches.map(s => {
       const title = button(s.name, () => openSkill(s.name, null, null, s.path), 'link name');
       title.title = s.name;
-      const description = node('span', 'description', s.description);
-      description.title = s.description;
+      title.disabled = !!s.error;
+      const description = node('span', 'description', s.disabled || s.description);
+      description.title = description.textContent;
       const used = note(s.usedBy?.length ?? '–');
       used.title = s.usedBy?.join(', ') ?? '';
-      const toggle = s.path ? null : skillSwitch(app, s);
+      const toggle = s.path ? button('Import', () => importDialog(app, s.name), 'link') : skillSwitch(app, s);
+      if (s.path) {
+        toggle.disabled = !!s.disabled;
+        toggle.setAttribute('aria-label', 'Import ' + s.name);
+      }
       const status = state(s);
       const badge = status === common ? null : node('span', summary && status === 'Conflict' ? 'state quiet' : 'state ' + status,
         status === 'Conflict' ? 'Needs a decision' : status);

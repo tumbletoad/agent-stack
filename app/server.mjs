@@ -13,7 +13,7 @@ import { configure, files, readFile, saveFile } from './workspace.mjs';
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ...['style', 'overview', 'skills', 'editor', 'settings', 'changes'].map(name => ['/' + name + '.css', [name + '.css', 'text/css']]),
-  ...['page', 'app', 'ui', 'visual', 'overview', 'skills', 'settings', 'changes', 'editor', 'tree', 'diff']
+  ...['page', 'app', 'ui', 'visual', 'overview', 'skills', 'imports', 'settings', 'changes', 'editor', 'tree', 'diff']
     .map(name => ['/' + name + '.js', [name + '.js', 'text/javascript']]),
 ]);
 
