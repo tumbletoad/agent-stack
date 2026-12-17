@@ -17,7 +17,8 @@ A stack is one git repository with one folder per layer, such as `base/`, a comp
 | `update` | Shows what comes in and changes nothing. `--yes` commits the owner's pending edits locally, merges, and installs. Nothing is pushed |
 | `apply` | Shows what an install would change. `--yes` does it |
 | `restore` | Undoes the last install |
-| `copy <skill>/<file>` | Copies a file from a lower layer into the owner's layer. With only a skill name it takes in a skill from outside the stack |
+| `import` | Lists the skills on this computer that are not in the stack, and where each one is. `import <skill>...` copies them into the owner's layer. Add `--from <provider folder>` when the versions differ. The next install gives them to every provider and removes the old copies |
+| `copy <skill>/<file>` | Copies a file from a lower layer into the owner's layer |
 | `reviewed <skill>` | Records that the owner's version was compared with the current original |
 | `open` | Opens the page where the owner can look around, edit, and install with one button |
 | `setup --home <tool>=<folder>` | Adds a provider folder that was not found. Name every other folder again with its own `--home`, because the list replaces the old one |
@@ -25,7 +26,7 @@ A stack is one git repository with one folder per layer, such as `base/`, a comp
 - Edit only in the layers that `status` calls editable. Never edit an installed copy in `~/.agents/skills`.
 - `--yes` follows the owner's approval of what the command showed. A request such as "update my stack" covers an update without conflicts.
 - A conflict is a file the stack did not install, or one that was edited after the install. Look at it first. Then choose per path with `--replace <path>`, or `--append <path>` to keep existing instructions. `--replace-all` accepts every conflict that was shown. Replaced files are backed up.
-- In a repository with several own layers, add `--layer <name>` to `copy` and `reviewed`.
+- In a repository with several own layers, add `--layer <name>` to `import`, `copy`, and `reviewed`.
 - After a change, run `status`, then `apply`.
 
 ## Set up
@@ -38,7 +39,7 @@ A stack is one git repository with one folder per layer, such as `base/`, a comp
    |---|---|
    | The same as a skill in the stack | Use the one in the stack |
    | A changed version of it | Make it an override, or a line in `personal/guide.md` when it is only a fact |
-   | Something of the owner's own | Copy it to `personal/skills/` |
+   | Something of the owner's own | `import` a skill. Put a rule in `personal/guide.md` |
    | A rule that contradicts the stack | Show both and ask |
 
 4. Write `personal/guide.md` with the facts agents need. Ask only for what you can't find out.

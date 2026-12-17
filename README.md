@@ -35,6 +35,8 @@ Prefer to do it by hand? You need Git, Node 22 or newer, and an empty private re
 3. Run `node app/stack.mjs open`. Look around, change what you want, and install from the **Changes** page. You see every change before it happens.
 4. Commit, and push to your private repository: `git add -A`, `git commit -m "Start my stack"`, `git remote add origin <your repository>`, `git push -u origin main`.
 
+Do you already have skills, for example only in Codex? **Import** on the **Skills** page copies them to your layer, so you can keep them in Git. The next install makes them available to all your agents. It removes the old copies after a backup, and asks first when a copy differs.
+
 From then on the repository is yours. The **Changes** page brings in updates from this base when you ask for them and keeps your own versions. Push afterwards to save them. On another computer, clone your own repository and run `setup` there.
 
 For a team, put a layer such as `company/` between the two, in the team's own repository. Its `layer.json` has `"on": "base"` and this repository's address as `from`. Everyone clones the team's repository and gets a personal layer on top. Whoever maintains it takes base updates with `git pull --no-rebase https://github.com/tumbletoad/agent-stack main`, and does not run `setup` in that clone.
@@ -65,11 +67,12 @@ Use Node 22 or newer and Git. Run `node app/stack.mjs` with a command from this 
 | `apply [--json]` | Preview an install. Run again with `--yes` to install what you saw |
 | `update [--json]` | Fetch and preview without changing anything. Run again with `--yes` to commit pending edits locally, merge and install. Nothing gets pushed |
 | `restore` | Undo the last install. Stops if a target changed since then |
-| `copy name[/file]` | Copy one file from below and mark it reviewed. Omit the file to import a whole outside skill |
+| `import [name...] [--json]` | Copy skills that a tool already has into your layer. Without a name, list them. Add `--from .codex` when the versions differ |
+| `copy name/file` | Copy one file from a lower layer into yours and mark it reviewed |
 | `reviewed name` | Mark the skill's current originals as reviewed |
 | `open` | Open the local page. Use `--no-browser` to print the address only. Ctrl+C stops the server |
 
-Use `--variant name` with `status`, `open`, `copy` or `reviewed` to select the top layer in a developer checkout. For `copy` and `reviewed`, `--layer name` selects an editable layer. The default is the top layer.
+Use `--variant name` with `status`, `open`, `import`, `copy` or `reviewed` to select the top layer in a developer checkout. For `import`, `copy` and `reviewed`, `--layer name` selects an editable layer. The default is the top layer.
 
 Start with a fresh clone. If it has no `personal/`, `setup` creates it and moves the remote address to `personal/layer.json` so you can't push private edits upstream. An existing personal clone keeps its remote.
 
