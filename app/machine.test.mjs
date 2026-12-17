@@ -7,7 +7,7 @@ import { mkdir } from './files.mjs';
 import { apply, status } from './install.mjs';
 import { setup } from './machine.mjs';
 
-test('setup adds a named tool folder and the next install can remove it', t => {
+test('setup adds a named tool folder and stops managing it when deregistered', t => {
   const { root, home, at, put, get, has, cli, skill } = fixture(t);
   for (const file of fs.readdirSync(path.join(repo, 'app'))) {
     if (file.endsWith('.mjs')) put('app/' + file, fs.readFileSync(path.join(repo, 'app', file)));
@@ -30,9 +30,9 @@ test('setup adds a named tool folder and the next install can remove it', t => {
   assert.match(get('../' + folder + '/skills/hello/SKILL.md'), /Hi/);
   setup(root, home, { homes: ['.codex'] });
   install();
-  assert.ok(!has('../' + folder + '/CLAUDE.md'));
-  assert.ok(!has('../' + folder + '/skills/hello'));
-  assert.ok(has('../' + folder));
+  assert.match(get('../' + folder + '/CLAUDE.md'), /For claude/);
+  assert.ok(fs.lstatSync(at('../' + folder + '/skills/hello')).isSymbolicLink());
+  assert.equal(status(root, home).changes.length, 0);
   assert.ok(has('../.codex/AGENTS.md'));
 });
 
