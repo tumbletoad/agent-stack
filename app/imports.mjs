@@ -45,7 +45,11 @@ export function outside(home, view, last) {
     if (!stat(dir)?.isDirectory()) continue;
     for (const child of fs.readdirSync(dir, { withFileTypes: true })) {
       const name = child.name, key = folder + '/' + name;
-      if (name.startsWith('.') || Object.hasOwn(last, key) || !child.isDirectory() && !child.isSymbolicLink()) continue;
+      if (name.startsWith('.') || !child.isDirectory() && !child.isSymbolicLink()) continue;
+      if (Object.hasOwn(last, key)) {
+        if (from === '.agents') continue;
+        if (child.isSymbolicLink() && signature(snapshot(path.join(dir, name))) === last[key].hash) continue;
+      }
       const skill = { name, path: key, from, link: child.isSymbolicLink(), description: '' };
       try {
         if (!skill.link && !known.has(fold(name)) && !stat(path.join(dir, name, 'SKILL.md'))) continue;

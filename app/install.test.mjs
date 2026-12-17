@@ -243,6 +243,11 @@ test('recover provider copies once across shared folders and leave deregistered 
   for (const dir of ['.claude', '.codex']) assert.ok(stat(target(dir + '/skills/extra')).isDirectory());
   preview(); yes();
   assert.deepEqual(show().changes, []);
+  fs.unlinkSync(target('.claude/skills/extra'));
+  put('../.claude/skills/extra/SKILL.md', get('base/skills/extra/SKILL.md'));
+  assert.deepEqual(preview().conflicts, []);
+  yes();
+  assert.ok(stat(target('.claude/skills/extra')).isSymbolicLink());
   setup(root, home, { homes: ['.codex'] });
   put('../.claude/CLAUDE.md', 'leave alone');
   put('base/entry.md', 'changed');

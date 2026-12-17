@@ -168,9 +168,9 @@ export function plan(root, home, source = root, variant) {
     const copy = copies.get(name);
     const matches = copy?.hash && copy.hash === (copy.from === '.agents' ? after : targets[index + '/' + copy.name]?.hash);
     let conflict = target.conflict;
-    if (before === after) conflict = undefined;
-    else if (!entry && !previous && current && !matches) conflict = 'outside the stack';
-    if (!entry && previous && before !== previous.hash && before !== after) conflict = 'edited after installation';
+    if (before === after || matches) conflict = undefined;
+    else if (!entry && !previous && current) conflict = 'outside the stack';
+    else if (!entry && previous && before !== previous.hash) conflict = 'edited after installation';
     const action = conflict ? 'conflict' : before === after ? 'installed'
       : !after ? 'remove' : before ? 'replace' : 'add';
     if (next) targets[name] = { hash: after, block, item: action === 'installed' ? current : item };
