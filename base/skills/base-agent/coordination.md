@@ -35,6 +35,17 @@ Every brief stands alone. Give file pointers, not pasted content.
 5. What must stay true, and how to check it.
 6. The machine, shared resources, permissions, and when to stop.
 
+## Names
+
+Name every agent, thread, or session you start, in the host's title, name, description, or label field. Use at most 50 characters.
+
+- A name the owner gave is used as is.
+- With an assigned role: `<Project>: <Role> of <area or brief>`, as in `A-Stack: Director of Engineering` or `HA: Reviewer of Dashboard rewrite`.
+- In a project, without a role: `<Project>: <brief>`. Outside a project: `<brief>`.
+- `<Project>` is the short name a guide or the project's `AGENTS.md` gives. Otherwise it is the folder name when that has at most 10 characters, else a common abbreviation, as in `Home Assistant` → `HA`.
+- The brief is a noun phrase in sentence case. It names no model, tool, or status.
+- When the owner gives you a role mid-session, rename your own session the same way where the host lets you.
+
 ## Capacity
 
 - **Aim for at most {{workers}} engineering Workers at once per project.** It is a guideline, not a hard cap. It keeps usage, CI, test machines, merge conflicts, and the overview manageable.
