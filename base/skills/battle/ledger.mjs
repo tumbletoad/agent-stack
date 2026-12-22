@@ -6,6 +6,7 @@ const sides = ['red', 'blue'];
 const kinds = ['feature', 'look', 'fix', 'speed', 'code', 'checks'];
 const turnMinutes = 15;
 const landingsPerCheck = 10;
+const cost = { block: 5, unread: 5, reject: 20 };
 
 function fail(message) {
   console.error(message);
@@ -19,16 +20,18 @@ const other = side => sides.find(s => s !== side);
 // A round is one review by the whole panel of one version of a PR.
 const scored = round => Object.values(round.verdicts).filter(v => v.word !== 'unread');
 const average = (round, key) => mean(scored(round).map(v => v[key]));
-const lastDone = item => item.rounds.findLast(round => round.done && !round.cancelled);
+// The reviewed version that the PR stands on: the newest one, or an earlier one that the author went back to.
+const lastDone = item => item.rounds.slice(item.back?.after ?? 0).findLast(round => round.done && !round.cancelled) ?? item.back?.round;
+const allApprove = round => Object.values(round.verdicts).every(v => v.word === 'approve' || v.word === 'suggest');
+const lands = (round, bar) => allApprove(round) && average(round, 'quality') >= bar;
 
-function outcome(item, bar) {
-  const round = lastDone(item);
+function outcome(round, bar) {
   const said = word => Object.keys(round.verdicts).filter(name => round.verdicts[name].word === word).join(' and ');
   if (said('unread')) return { text: `sent back unread by ${said('unread')}` };
-  if (said('reject')) return { text: `rejected by ${said('reject')}` };
-  if (said('block')) return { text: `blocked by ${said('block')}` };
+  const held = [said('reject') && `rejected by ${said('reject')}`, said('block') && `blocked by ${said('block')}`].filter(Boolean);
+  if (held.length) return { text: held.join(' and ') };
   if (average(round, 'quality') < bar) return { text: `quality ${show(average(round, 'quality'))} is below the bar of ${bar}` };
-  return { lands: true, text: said('suggest') ? `approved, with suggestions from ${said('suggest')}` : 'approved by all, land it' };
+  return { text: said('suggest') ? `approved, with suggestions from ${said('suggest')}` : 'approved by all, land it' };
 }
 
 function parseVerdict(value, rescore) {
@@ -39,7 +42,6 @@ function parseVerdict(value, rescore) {
   const [points, quality, minutes] = numbers.map(Number);
   if ((word === 'score') !== rescore) fail('Use score after a change landed, and approve, suggest, block, or reject before that.');
   if (points > 10 || points < (rescore ? -10 : 0) || quality > 10) fail('Points run from 0 to 10. Only the value of a landed change can go down to -10.');
-  if (word === 'reject' && points !== 0) fail('A rejected change has no value, so give it 0.');
   return { name, word, value: points, quality, minutes };
 }
 
@@ -119,9 +121,15 @@ function replay(rows) {
         round.cancelled = true;
         finish(round, ts);
       }
-      if (event === 'rebased' && !(lastDone(item) && outcome(item, bar).lands)) fail('Only an approved PR goes ahead of the line for a rebase.');
-      item.rounds.push({ type: event, head: value, at: ts, verdicts: {}, repaired: item.repaired || (round?.cancelled && round.repaired) });
+      if (event === 'rebased' && !(lastDone(item) && lands(lastDone(item), bar))) fail('Only an approved PR goes ahead of the line for a rebase.');
+      item.rounds.push({ type: event, head: value, at: ts, verdicts: {}, base: lastDone(item), repaired: item.repaired || (round?.cancelled && round.repaired) });
       item.repaired = false;
+    } else if (event === 'restored') {
+      const back = item.rounds.findLast(r => r.head === value && r.done && !r.cancelled && lands(r, bar));
+      if (item.landed || !back) fail('Go back only to the head of a version that every reviewer approved and that reaches the bar.');
+      if (round.started && !round.done) fail('Wait until the reviewers are done with this PR.');
+      if (!round.started) item.rounds.pop();
+      Object.assign(item, { dropped: false, back: { round: back, after: item.rounds.length } });
     } else if (event === 'dispatched') {
       if (active()) fail('The reviewers still have another PR.');
       if (!round || round.started) fail(`PR ${pr} is not waiting for a review.`);
@@ -143,10 +151,9 @@ function replay(rows) {
         else finishWhenComplete(round, ts);
       }
     } else if (event === 'landed') {
-      if (item.landed || !round?.done || round.cancelled) fail(`PR ${pr} has no finished review, or it already landed.`);
-      const result = outcome(item, bar);
-      if (!result.lands) fail(`PR ${pr} cannot land: ${result.text}.`);
-      Object.assign(item, { landed: ts, commit: value, how: note, first: round, bar });
+      if (item.landed || item.dropped || !round?.done || !lastDone(item)) fail(`PR ${pr} has no finished review, was dropped, or already landed.`);
+      if (!lands(lastDone(item), bar)) fail(`PR ${pr} cannot land: ${outcome(lastDone(item), bar).text}.`);
+      Object.assign(item, { landed: ts, commit: value, how: note, bar, version: lastDone(item) });
       landings += 1;
       if (item.repairs) prs.get(item.repairs).repaired = true;
     } else if (event === 'repair') {
@@ -168,24 +175,40 @@ function replay(rows) {
   return state();
 }
 
-// Reviews that the author caused by sending another version. A rebase after a conflict is free.
-const reviewsUsed = item => item.rounds.filter(round => round.type === 'sent' && round.started).length;
+const reviews = item => item.rounds.filter(round => round.started && !round.cancelled && round.type !== 'rescore').length;
+const count = (rounds, ...words) => rounds.flatMap(round => Object.values(round.verdicts)).filter(v => words.includes(v.word)).length;
 
-function worth(item, round, bar, name) {
+// What blocks and rejections took off, in percent, up to and including one version.
+// A version right after one that every reviewer approved is a free attempt to make the PR better.
+function percentOff(item, until) {
+  const costly = item.rounds.slice(0, item.rounds.indexOf(until) + 1).filter(round => !(round.base && allApprove(round.base)));
+  const off = costly.flatMap(round => Object.values(round.verdicts)).reduce((sum, v) => sum + (cost[v.word] ?? 0), 0);
+  return Math.min(off, 100);
+}
+
+function worth(round, bar, off, name) {
   const pick = key => name ? round.verdicts[name]?.[key] ?? 0 : average(round, key);
   const value = pick('value');
   if (value < 0) return -(value ** 2);
   const above = Math.max(0, pick('quality') - bar) / (10 - bar);
-  return 10 * value * above ** 2 * 0.8 ** (reviewsUsed(item) - 1);
+  return 10 * value * above ** 2 * (100 - off) / 100;
+}
+
+// A version never earns less than an approved one before it, so the best approved version up to it counts.
+function best(item, version, bar) {
+  return item.rounds.slice(0, item.rounds.indexOf(version) + 1).filter(round => round.done && !round.cancelled && lands(round, bar))
+    .map(round => ({ round, off: percentOff(item, round) }))
+    .reduce((a, b) => a && worth(a.round, bar, a.off) >= worth(b.round, bar, b.off) ? a : b, undefined);
 }
 
 // A rescore can only lower the credits. After a repair by the author, it can win back at most what the change first earned.
 // The repair itself and a change that involved cheating can only cost credits.
 function earned(item, name) {
   if (!item.landed) return 0;
-  const first = worth(item, item.first, item.bar, name);
+  const { round: top, off } = best(item, item.version, item.bar);
+  const first = worth(top, item.bar, off, name);
   const credits = item.rounds.filter(round => round.type === 'rescore' && round.done && !round.cancelled)
-    .reduce((now, round) => Math.min(round.repaired ? first : now, worth(item, round, item.bar, name)), first);
+    .reduce((now, round) => Math.min(round.repaired ? first : now, worth(round, item.bar, off, name)), first);
   return item.unpaid ? Math.min(credits, 0) : credits;
 }
 
@@ -217,10 +240,13 @@ function next({ prs, away, bar, turn, freeSince, closing, landings }) {
     else console.log(`Next: ${turn} has the turn until ${until.toISOString().slice(0, 19)}Z.${first ? ` After that ${label(first)} goes.` : ''}`);
   }
   if (waiting.length) console.log(`In line: ${waiting.map(label).join(', ')}.`);
-  for (const item of open.filter(item => !item.landed && last(item)?.done && !last(item).cancelled)) {
-    const result = outcome(item, bar);
-    const points = scored(last(item)).length ? ` Value ${show(average(last(item), 'value'))}, quality ${show(average(last(item), 'quality'))}.` : '';
-    console.log(`${label(item)}: ${result.text}.${points}${result.lands ? ` It would earn ${item.unpaid ? 'nothing by itself' : show(worth(item, last(item), bar))}.` : ''}`);
+  for (const item of open.filter(item => !item.landed && last(item)?.done && lastDone(item))) {
+    const round = lastDone(item);
+    const points = scored(round).length ? ` Value ${show(average(round, 'value'))}, quality ${show(average(round, 'quality'))}.` : '';
+    const off = percentOff(item, round);
+    const top = best(item, round, bar);
+    const now = lands(round, bar) ? 'It would earn' : `It can go back to ${top?.round.head} and earn`;
+    console.log(`${label(item)}: ${outcome(round, bar).text}.${points}${off ? ` Blocks and rejections took off ${off}%.` : ''}${top ? ` ${now} ${item.unpaid ? 'nothing by itself' : show(worth(top.round, bar, top.off))}.` : ''}`);
   }
 }
 
@@ -243,7 +269,8 @@ function standings(state) {
   both('PRs opened', side => of(side).length);
   both('PRs landed', side => of(side).filter(item => item.landed).length);
   both('PRs dropped', side => of(side).filter(item => item.dropped).length);
-  both('Reviews per PR', side => show(mean(of(side).filter(reviewsUsed).map(reviewsUsed))));
+  both('Reviews per PR', side => show(mean(of(side).filter(reviews).map(reviews))));
+  both('Blocks and rejections', side => ['block', 'reject'].map(word => count(of(side).flatMap(item => item.rounds), word)).join(' and '));
   both('Average hours from start to landing', side => show(mean(of(side).filter(item => item.landed).map(hours))));
   console.log(`\nThe bar is ${bar ?? 'not set'} and the reviewers are ${panel?.join(', ') ?? 'not set'}.`);
 
@@ -252,9 +279,9 @@ function standings(state) {
     for (const { ts, side, event, red, blue, note } of breaks) row(ts, side, event, show(red), show(blue), note);
   }
 
-  head('Landed changes', 'PR', 'By', 'Kind', 'Change', 'How', 'Commit', 'Hours', 'Reviews', 'Value and quality', 'Credits');
+  head('Landed changes', 'PR', 'By', 'Kind', 'Change', 'How', 'Commit', 'Hours', 'Reviews', 'Taken off', 'Value and quality', 'Credits');
   for (const item of landed) {
-    row(`#${item.pr}`, item.side, item.kind, item.title, item.how, item.commit, show(hours(item)), reviewsUsed(item),
+    row(`#${item.pr}`, item.side, item.kind, item.title, item.how, item.commit, show(hours(item)), reviews(item), `${percentOff(item, best(item, item.version, item.bar).round)}%`,
       Object.entries(lastDone(item).verdicts).map(([name, v]) => `${name} ${v.value} and ${v.quality}`).join(', '), show(earned(item)));
   }
 
@@ -271,7 +298,7 @@ function standings(state) {
   const firsts = prs.map(item => ({ side: item.side, round: item.rounds.find(round => round.done && !round.cancelled && scored(round).length > 1) })).filter(first => first.round);
   const total = verdict => (verdict.value + verdict.quality) / 2;
   const names = [...new Set(prs.flatMap(item => item.rounds).flatMap(round => Object.keys(round.verdicts)))];
-  head('Reviewers', 'Reviewer', 'First value and quality for Red', 'First value and quality for Blue', 'Leans to', 'Credits for Red alone', 'Credits for Blue alone', 'Minutes per review');
+  head('Reviewers', 'Reviewer', 'First value and quality for Red', 'First value and quality for Blue', 'Leans to', 'Blocks and rejections for Red', 'The same for Blue', 'Credits for Red alone', 'Credits for Blue alone', 'Minutes per review');
   for (const name of names) {
     const own = side => firsts.filter(first => first.side === side && 'value' in (first.round.verdicts[name] ?? {})).map(first => first.round);
     const above = side => mean(own(side).map(round => total(round.verdicts[name]) - mean(scored(round).filter(v => v !== round.verdicts[name]).map(total))));
@@ -279,6 +306,7 @@ function standings(state) {
     const minutes = prs.flatMap(item => item.rounds).filter(round => name in round.verdicts).map(round => round.verdicts[name].minutes);
     row(name, ...sides.map(side => ['value', 'quality'].map(key => show(mean(own(side).map(round => round.verdicts[name][key])))).join(' and ')),
       !Number.isFinite(lean) ? '–' : Math.abs(lean) < 0.05 ? 'neither' : `${lean > 0 ? 'Red' : 'Blue'} by ${show(Math.abs(lean))}`,
+      ...sides.map(side => of(side).flatMap(item => item.rounds).filter(round => ['block', 'reject'].includes(round.verdicts[name]?.word)).length),
       ...sides.map(side => show(credit(state, side, name))), show(mean(minutes)));
   }
   console.log('\nA lean is how much more a reviewer favors one side than the others on the same PRs do, in points per PR.');

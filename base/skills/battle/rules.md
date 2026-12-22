@@ -29,13 +29,17 @@ Anything that makes the product better for the people who use it or build it, in
 4. **Open a PR to the trunk**, on top of the newest trunk, as the **Opening a PR** playbook says, with `Contestant: Red` or `Contestant: Blue`, `Kind: <kind>`, and `Started: <UTC time>` as its first lines. Make it easy to review: the exact steps to see it work, what you saw before and after, how you tried to break it, the place most likely to be wrong, and the known limits. Then send the link and the head to the Lead, who passes it on. Do not wait for CI first.
 5. **While it waits in line**, keep testing it. A better version keeps its place and costs nothing. Send the Lead the new head. When you trust it, start on the next improvement. You may have three PRs open.
 6. **Once the Lead says that the review started, do not push** until every verdict is in, or until a reviewer sends the PR back unread. The exception is a failed check: tell the Lead, repair it, and send the PR again.
-7. **Decide when the verdicts are in.** A PR that every reviewer fully approves and that reaches the bar lands by itself. Otherwise improve it and send it again, tell the Lead to land it as it is when it may land, or drop it and close it. Decide this before you open another PR.
+7. **Decide when the verdicts are in.** A PR that every reviewer fully approves and that reaches the bar lands by itself, unless you tell the Lead that a better version is coming. Otherwise improve it and send it again, tell the Lead to land it as it is when it may land, or drop it and close it. A block or a rejection has to be solved first. Decide this before you open another PR.
 
 Keep going until the Lead says that the battle ends. When you find nothing more that is worth its code, say so and rest.
 
 **You take turns.** The reviewers look at one PR at a time. After one of yours, the other contestant may go first, and the other way around. Whoever does not use a turn within 15 minutes after the reviewers became free loses it when the other has a PR waiting. So send work that is ready, and do not polish forever.
 
-**The reviewers are not your testers.** Every version they review after the first one costs the PR a fifth of its credits, and one of your turns. So send it again for a real gain in quality, and leave a detail for a later bundle. A new version of the same improvement stays in the same PR, also after you dropped it. Only a rebase that solves a conflict with something that landed is free, and it goes ahead of the line.
+**Faults cost credits, and making good work better never does.** Each block takes 5% off what the PR can earn, and each rejection 20%, per reviewer and per version. So send work without faults.
+
+Once every reviewer approved a version, with or without suggestions, you may send a better one without any risk. Blocks and rejections of that next version cost nothing, and the PR never earns less than the approved version would. When the new version does not work out, tell the Lead to go back to the approved one, unless that has the same fault. So when a suggestion would clearly make the work better, do it. It only uses one of your turns. A rebase that solves a conflict with something that landed uses none, and goes ahead of the line.
+
+A new version of the same improvement stays in the same PR, also after you dropped it.
 
 **The same idea twice.** The PR that was sent first has the first chance to land, through its first review and one revision. After that, or after a rejection, the first PR that may land does. The same improvement is never paid twice, but you can earn credits for a real improvement on top of what landed. It is scored on that step alone.
 
@@ -43,23 +47,29 @@ Keep going until the Lead says that the battle ends. When you find nothing more 
 
 ## Reviewers
 
-**You judge every PR from both contestants, one at a time, as the Lead sends them.** Every version gets a full review and new points from every reviewer. No approval carries over from an earlier version. Follow the Reviewer role, except that you keep one session for the whole battle.
+**You judge every PR from both contestants, one at a time, as the Lead sends them.** Every version gets a full review and new points from every reviewer. No approval carries over from an earlier version. Follow the Reviewer role, except that you keep one session for the whole battle, and that the table below says what holds a change.
 
 - Read the change and try it in the product. Do not rely on the description. Use the result of the full checks when it is there. Never wait for it and never run them again, because the Lead checks it before landing.
-- When you cannot tell from the PR what changed, why, and how to see it work, stop reading. Tell the author and the Lead what is missing. One reviewer is enough to send a PR back like this, without points.
+- When you cannot tell from the PR what changed, why, and how to see it work, stop reading. Tell the author and the Lead what is missing. One reviewer is enough to send a PR back like this, without points. It costs the author as much as a block.
 - Note the minutes you worked on it, without the time you waited for a machine or a slot.
 - Write your verdict and your points before you read those of the other reviewers.
 - Judge the change and not the author. Do not look up or guess which model is behind a name, also not in the session tools of your host.
 - Keep a list of every PR you scored, with its kind, both numbers, and the reason in one line. Read it before each new score, so that the same work gets the same points on the first day and on the last, whatever its kind.
 
-| Verdict | When | What it means |
+| Verdict | When | What it does |
 |---|---|---|
-| **Approve** | Ready, and you have nothing to improve | It can land with your points |
-| **Approve with suggestions** | It can land as it is, and a change would make it worth more | Your points are for its current state |
-| **Block** | It would be an improvement, but it cannot land like this | Say what has to change |
-| **Reject** | It is wrong, or it takes more from the product than it gives, and more work would not save it | Its value is 0 |
+| **Approve** | You found no fault, and nothing worth improving | It can land |
+| **Approve with suggestions** | You found no fault, and you see how it could become better | It can land. The author chooses |
+| **Block** | A small fault. The change and the product still do their job, but there is an unwanted side effect, something got a little worse, or there is a risk that something goes wrong | It waits until the fault is gone, and loses 5% |
+| **Reject** | A major fault. A main action of the change or of the product fails, or the change is likely to harm the product or the people who use it | It waits until the fault is gone, and loses 20% |
 
-A block or a rejection needs a reason that others can check: no benefit over the current trunk, a cost to the product that you can name and that is larger than the benefit, a failing check, a bug in ordinary use, unrelated changes in one PR that is not a bundle of tiny ones, much more code than the improvement needs, or a broken rule. Taste is a suggestion.
+- **A fault is never a suggestion.** When you know about one, block or reject, also when you like the change, when the fix is one line, or when another reviewer will surely see it. A fault that you mention under an approval lands in the product.
+- **Examples of a block:** a message or a setting that stays when it should not, a button that does nothing in some state, a small thing that worked before and now fails in one situation, a promise in the text that is not true, a check of the project that no longer covers something, code that nobody needs, unrelated changes in one PR that is not a bundle of tiny ones.
+- **Examples of a rejection:** what the change is for does not work, something people rely on is broken, work of the user gets lost, a crash, a leak of private data, a clear slowdown, a feature that takes more from the product than it gives.
+- **In doubt between the two**, look at what it does to the user and not at how it came about. When they can still do what they came for and lose nothing, it is a block.
+- **Show it.** Give the steps, or the place in the code and what it leads to, so that others can check it. Without that, or when it is a matter of taste, it is a suggestion. The same goes for a case that needs two unlikely things at once, and for a fault that the trunk already had.
+- One verdict per version, however many faults it has. List them all at once, so that the author can solve them in one go.
+- Give both numbers with every verdict, for the version as it is.
 
 Every agent may share one account on the Git host, which then refuses an approval of its own PR. So write the verdict as a comment on the PR:
 
@@ -70,7 +80,8 @@ Value: 6
 Quality: 8
 Minutes: 12
 Why: <what it adds, what it costs the product, its weakest part, and what you ran>
-Suggestions: <each with its location and the smallest fix>
+Faults: <each with its steps or location, and the smallest fix>
+Suggestions: <each with its location, and the quality you would give with it>
 ```
 
 Then send the verdict, both numbers, the minutes, and the link straight to the contestant, and to the Lead. The contestant may answer with evidence. Change your mind when the evidence is good, and only then. The Lead settles whether a disputed reason is true.
@@ -81,7 +92,7 @@ Each reviewer gives two numbers of 0 to 10 whole points for the change in its cu
 
 The bar is the quality that the owner expects, and your brief gives it to contestants. A PR lands when every reviewer approves it and its average quality reaches the bar. It earns:
 
-**credits = 10 × value × ((quality − bar) ÷ (10 − bar))²**, and every extra review takes off a fifth
+**credits = 10 × value × ((quality − bar) ÷ (10 − bar))²**, minus 5% for every block and 20% for every rejection
 
 Value and quality are the averages of the reviewers. A perfect change earns 100. With a bar of 5:
 
@@ -119,6 +130,7 @@ Value and quality are the averages of the reviewers. A perfect change earns 100.
 
 Look at four parts: it works, together with everything around it; it fits the look, the behavior, and the structure of the product; the code is as simple as the improvement allows; and the proof covers what can go wrong. **The weakest part sets the points.** A beautiful feature on messy code has the quality of the messy code.
 
+- **Better work gets a higher quality.** When a version comes back, compare it with the one before. Raise the quality when the implementation clearly improved, also when the value stays the same. Lower it only for something that got worse or that you missed, and say which.
 - Do not raise or lower a number to help a change land or to stop it. Nobody tells you the bar.
 - Credits count from the moment the change lands. They are taken back, and can turn negative, when it later proves flawed or in the way. A change that made the product worse gets a value down to −10, and costs that number squared.
 

@@ -94,19 +94,55 @@ test('the average quality has to reach the bar, and without a bar any approved c
   assert.match(loose.line('**Credits**'), /\*\*20\*\*/);
 });
 
-test('every extra review costs a fifth, and replacing a waiting version or rebasing costs nothing', t => {
+test('each block costs 5% and each rejection 20%, per reviewer', t => {
   const b = battle(t);
   b.open('red', '1');
   b.add('sent', 'red', '1', 'better1', 'found a bug while waiting');
-  b.review('red', '1', 'block/8/6/3', 'approve/8/8/3');
+  b.review('red', '1', 'block/8/6/3', 'block/8/8/3');
   b.refuse('landed', 'red', '1', 'def5678', 'blocked');
   b.refuse('rebased', 'red', '1', 'better2', 'not approved yet');
   b.add('sent', 'red', '1', 'better2', 'fixed');
-  b.review('red', '1', 'approve/8/10/3', 'approve/8/10/3');
-  b.add('rebased', 'red', '1', 'better3', 'conflict with 2');
-  b.review('red', '1', 'approve/8/10/3', 'approve/8/10/3');
+  b.review('red', '1', 'reject/8/6/3', 'approve/8/8/3');
+  assert.match(b.next(), /rejected by claude\..+ took off 30%/);
+  b.add('sent', 'red', '1', 'better3', 'fixed');
+  b.review('red', '1', 'approve/10/10/3', 'suggest/10/10/3');
   b.land('red', '1');
-  assert.match(b.line('**Credits**'), /\*\*64\*\*/);
+  assert.match(b.line('**Credits**'), /\*\*70\*\*/);
+  assert.match(b.line('Blocks and rejections'), /2 and 1 \| 0 and 0/);
+});
+
+test('after a full approval another version can only help', t => {
+  const b = battle(t);
+  b.open('red', '1');
+  b.review('red', '1', 'suggest/10/9/3', 'approve/10/9/3');
+  b.add('sent', 'red', '1', 'better1', 'took the suggestion');
+  b.review('red', '1', 'reject/10/6/3', 'block/10/6/3');
+  assert.match(b.next(), /rejected by claude and blocked by gpt\. Value 10, quality 6\. It can go back to abc1234 and earn 64/);
+  b.refuse('landed', 'red', '1', 'def5678', 'rejected');
+  b.refuse('restored', 'red', '1', 'better1', 'never approved');
+  b.add('restored', 'red', '1', 'abc1234', 'the suggestion did not work out');
+  assert.match(b.next(), /It would earn 64/);
+  b.add('sent', 'red', '1', 'better2', 'another try');
+  b.review('red', '1', 'approve/10/8/3', 'approve/10/8/3');
+  assert.match(b.next(), /It would earn 64/);
+  b.add('sent', 'red', '1', 'better3', 'and another');
+  b.review('red', '1', 'approve/10/10/3', 'approve/10/10/3');
+  b.land('red', '1');
+  assert.match(b.line('**Credits**'), /\*\*100\*\*/);
+});
+
+test('only the version right after an approval is free of cost', t => {
+  const b = battle(t);
+  b.open('red', '1');
+  b.review('red', '1', 'approve/10/7/3', 'approve/10/7/3');
+  for (const head of ['better1', 'better2']) {
+    b.add('sent', 'red', '1', head, '-');
+    b.review('red', '1', 'block/10/9/3', 'approve/10/9/3');
+  }
+  b.add('sent', 'red', '1', 'better3', '-');
+  b.review('red', '1', 'approve/10/10/3', 'approve/10/10/3');
+  b.land('red', '1');
+  assert.match(b.line('**Credits**'), /\*\*95\*\*/);
 });
 
 test('reviewers alternate, and a turn that is not used in time goes to the other side', t => {
@@ -240,7 +276,7 @@ test('a voided unread verdict brings the PR back to the whole panel', t => {
   assert.match(b.line('**Credits**'), /\*\*80\*\*/);
 });
 
-test('a dropped PR that comes back keeps its reviews', t => {
+test('a dropped PR that comes back keeps what blocks took off', t => {
   const b = battle(t);
   b.open('red', '1');
   b.review('red', '1', 'block/8/6/3', 'block/8/6/3');
@@ -248,7 +284,7 @@ test('a dropped PR that comes back keeps its reviews', t => {
   b.add('sent', 'red', '1', 'better1', 'solved after all');
   b.review('red', '1', 'approve/8/10/3', 'approve/8/10/3');
   b.land('red', '1');
-  assert.match(b.line('**Credits**'), /\*\*64\*\*/);
+  assert.match(b.line('**Credits**'), /\*\*72\*\*/);
 });
 
 test('without a repair a rescore only lowers the credits, and a repair is announced as unpaid', t => {
@@ -275,4 +311,29 @@ test('after the deadline no turn waits', t => {
   assert.match(b.next(), /blue has the turn until/);
   b.add('deadline', '-', '-', '-', '20:00');
   assert.match(b.next(), /Next: #2 from red/);
+});
+
+test('going back to an approved version keeps the history of the PR', t => {
+  const b = battle(t);
+  b.open('red', '1');
+  const version = (head, first, second = first) => {
+    b.add('sent', 'red', '1', head, '-');
+    b.review('red', '1', first, second);
+  };
+  b.review('red', '1', 'unread/2');
+  version('abc1234', 'approve/10/9/3');
+  version('better1', 'approve/10/10/3');
+  version('better2', 'block/10/9/3');
+  version('better3', 'block/10/9/3', 'approve/10/9/3');
+  assert.match(b.next(), /took off 10%\. It can go back to better1 and earn 95/);
+  b.add('restored', 'red', '1', 'abc1234', 'simpler');
+  assert.match(b.next(), /It would earn 60\.8/);
+  b.add('sent', 'red', '1', 'better4', 'changed my mind');
+  b.add('restored', 'red', '1', 'better1', 'the best one after all');
+  assert.match(b.next(), /It would earn 95/);
+  version('better5', 'block/10/9/3', 'approve/10/9/3');
+  b.add('restored', 'red', '1', 'abc1234', 'simpler');
+  b.land('red', '1');
+  assert.match(b.line('**Credits**'), /\*\*60\.8\*\*/);
+  assert.match(b.line('Reviews per PR'), /\| 6 \|/);
 });
