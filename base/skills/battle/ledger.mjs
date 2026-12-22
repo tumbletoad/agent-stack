@@ -3,6 +3,9 @@ import path from 'node:path';
 
 const [file, ...entry] = process.argv.slice(2);
 const sides = ['red', 'blue'];
+const kinds = ['feature', 'look', 'fix', 'speed', 'code', 'checks'];
+const turnMinutes = 15;
+const landingsPerCheck = 10;
 
 function fail(message) {
   console.error(message);
@@ -10,79 +13,219 @@ function fail(message) {
 }
 
 const mean = list => list.reduce((sum, n) => sum + n, 0) / list.length;
-const credits = points => Math.sign(points) * points ** 2;
 const show = n => Number.isFinite(n) ? String(Math.round(n * 10) / 10) : '–';
+const other = side => sides.find(s => s !== side);
 
-function parseScores(value) {
-  let spent = 0;
-  const scores = Object.fromEntries(value.split(',').map(part => {
-    const [, name, points, minutes] = /^([\w-]+)=(-?\d+)\/(\d+)$/.exec(part)
-      ?? fail('Write points and minutes as claude=7/12,gpt=6/9,gemini=8/15.');
-    if (Math.abs(points) > 10) fail('Points run from 0 to 10, or from -10 after a change landed.');
-    spent += Number(minutes);
-    return [name, Number(points)];
-  }));
-  if (Object.keys(scores).length !== 3) fail('Every review needs the scores of three reviewers.');
-  return { scores, spent };
+// A round is one review by the whole panel of one version of a PR.
+const scored = round => Object.values(round.verdicts).filter(v => v.word !== 'unread');
+const average = (round, key) => mean(scored(round).map(v => v[key]));
+const lastDone = item => item.rounds.findLast(round => round.done && !round.cancelled);
+
+function outcome(item, bar) {
+  const round = lastDone(item);
+  const said = word => Object.keys(round.verdicts).filter(name => round.verdicts[name].word === word).join(' and ');
+  if (said('unread')) return { text: `sent back unread by ${said('unread')}` };
+  if (said('reject')) return { text: `rejected by ${said('reject')}` };
+  if (said('block')) return { text: `blocked by ${said('block')}` };
+  if (average(round, 'quality') < bar) return { text: `quality ${show(average(round, 'quality'))} is below the bar of ${bar}` };
+  return { lands: true, text: said('suggest') ? `approved, with suggestions from ${said('suggest')}` : 'approved by all, land it' };
+}
+
+function parseVerdict(value, rescore) {
+  const unread = /^([\w-]+)=unread\/(\d+)$/.exec(value);
+  if (unread && !rescore) return { name: unread[1], word: 'unread', minutes: Number(unread[2]) };
+  const [, name, word, ...numbers] = /^([\w-]+)=(approve|suggest|block|reject|score)\/(-?\d+)\/(\d+)\/(\d+)$/.exec(value)
+    ?? fail('Write a verdict as claude=approve/6/8/12, for value, quality, and minutes, or as claude=unread/3.');
+  const [points, quality, minutes] = numbers.map(Number);
+  if ((word === 'score') !== rescore) fail('Use score after a change landed, and approve, suggest, block, or reject before that.');
+  if (points > 10 || points < (rescore ? -10 : 0) || quality > 10) fail('Points run from 0 to 10. Only the value of a landed change can go down to -10.');
+  if (word === 'reject' && points !== 0) fail('A rejected change has no value, so give it 0.');
+  return { name, word, value: points, quality, minutes };
 }
 
 function replay(rows) {
   const prs = new Map();
   const penalties = { red: 0, blue: 0 };
-  const minutes = { red: 0, blue: 0 };
+  const away = new Set();
   const breaks = [];
-  let reviewers;
+  let panel, bar, turn, freeSince, closing = false, landings = 0;
+  const state = () => ({ prs: [...prs.values()], penalties, away, breaks, panel, bar, turn, freeSince, closing, landings });
+  const active = () => [...prs.values()].flatMap(item => item.rounds).find(round => round.started && !round.done);
+  const finish = (round, ts) => {
+    round.done = ts;
+    freeSince = ts;
+  };
+  const finishWhenComplete = (round, ts) => {
+    if (panel.every(name => name in round.verdicts)) finish(round, ts);
+  };
+
   for (const { ts, event, side, pr, value, note } of rows) {
     if (event === 'note') continue;
+    if (event === 'check') {
+      landings = 0;
+      continue;
+    }
+    if (event === 'deadline') {
+      closing = true;
+      continue;
+    }
+    if (event === 'bar') {
+      bar = Number(value);
+      if (!/^\d+(\.\d+)?$/.test(value) || bar >= 10) fail('The bar is a quality from 0 up to, but not including, 10.');
+      continue;
+    }
+    if (event === 'panel') {
+      panel = value.split(',');
+      if (panel.length < 2 || new Set(panel).size !== panel.length || panel.some(name => !/^[\w-]+$/.test(name))) {
+        fail('Name two or more reviewers by their family, each family once, as claude,gpt,gemini.');
+      }
+      const round = active();
+      if (round) {
+        for (const name of Object.keys(round.verdicts)) if (!panel.includes(name)) delete round.verdicts[name];
+        finishWhenComplete(round, ts);
+      }
+      continue;
+    }
     if (!sides.includes(side)) fail(`${event} needs red or blue.`);
     if (event === 'cutoff' || event === 'resumed') {
-      const [red, blue] = sides.map(s => credit([...prs.values()], penalties, s));
+      const [red, blue] = sides.map(s => credit(state(), s));
       breaks.push({ ts, side, event, red, blue, note });
+      if (event === 'cutoff') away.add(side);
+      else away.delete(side);
       continue;
     }
     if (event === 'opened') {
+      if (!panel || bar === undefined) fail('Record the panel and the bar first.');
       if (!/^\d+$/.test(pr) || prs.has(pr)) fail(`Give the number of a new PR, not ${pr}.`);
       if (Number.isNaN(Date.parse(value))) fail('Give the start time in UTC, such as 2026-05-24T09:40:00Z.');
-      prs.set(pr, { pr, side, title: note, started: value, rounds: [] });
+      const [, kind, title] = new RegExp(`^(${kinds.join('|')}): (.+)$`).exec(note) ?? fail(`Start the note with the kind, one of ${kinds.join(', ')}, and a colon.`);
+      prs.set(pr, { pr, side, kind, title, started: value, rounds: [] });
       continue;
     }
     const item = event === 'penalty' && pr === '-' ? { side } : prs.get(pr);
     if (item?.side !== side) fail(`PR ${pr} was not opened by ${side}.`);
-    if (event === 'reviewed') {
-      const { scores, spent } = parseScores(value);
-      reviewers ??= Object.keys(scores);
-      if (reviewers.some(name => !(name in scores))) fail(`The reviewers are ${reviewers.join(', ')}.`);
-      if (!item.landed && Object.values(scores).some(n => n < 0)) fail('Points below 0 are for a change that landed.');
-      item.rounds.push(scores);
-      minutes[side] += spent;
+    const round = item.rounds?.at(-1);
+    if (event === 'sent' || event === 'rebased' || event === 'rescore') {
+      if ((event === 'rescore') !== Boolean(item.landed)) fail('Send a PR before it lands, and rescore it after that.');
+      item.dropped = false;
+      if (round && !round.started) {
+        // A better version of a waiting PR keeps its place, unless it was only waiting for a rebase.
+        round.head = value;
+        round.repaired ||= item.repaired;
+        if (event === 'sent' && round.type === 'rebased') Object.assign(round, { type: 'sent', at: ts });
+        continue;
+      }
+      if (round && !round.done) {
+        round.cancelled = true;
+        finish(round, ts);
+      }
+      if (event === 'rebased' && !(lastDone(item) && outcome(item, bar).lands)) fail('Only an approved PR goes ahead of the line for a rebase.');
+      item.rounds.push({ type: event, head: value, at: ts, verdicts: {}, repaired: item.repaired || (round?.cancelled && round.repaired) });
+      item.repaired = false;
+    } else if (event === 'dispatched') {
+      if (active()) fail('The reviewers still have another PR.');
+      if (!round || round.started) fail(`PR ${pr} is not waiting for a review.`);
+      round.started = ts;
+      if (round.type === 'sent') turn = other(side);
+    } else if (event === 'verdict') {
+      if (!round?.started) fail(`PR ${pr} was not dispatched to the reviewers.`);
+      const { name, ...verdict } = parseVerdict(value, round.type === 'rescore');
+      if (round.cancelled || (round.done && !(name in round.verdicts))) fail(`The review of PR ${pr} is over.`);
+      if (!panel.includes(name)) fail(`The reviewers are ${panel.join(', ')}.`);
+      if (round.done && round.verdicts[name].word === 'unread' && verdict.word !== 'unread') {
+        // The PR was sent back without a good reason, so the rest of the panel still has to review it.
+        if (active()) fail('The reviewers have another PR now. Record this verdict when they are done.');
+        round.done = undefined;
+      }
+      round.verdicts[name] = verdict;
+      if (!round.done) {
+        if (verdict.word === 'unread') finish(round, ts);
+        else finishWhenComplete(round, ts);
+      }
     } else if (event === 'landed') {
-      if (!item.rounds.length || item.landed) fail(`PR ${pr} has no review yet, or it already landed.`);
-      Object.assign(item, { landed: ts, commit: value, how: note, first: item.rounds.at(-1) });
+      if (item.landed || !round?.done || round.cancelled) fail(`PR ${pr} has no finished review, or it already landed.`);
+      const result = outcome(item, bar);
+      if (!result.lands) fail(`PR ${pr} cannot land: ${result.text}.`);
+      Object.assign(item, { landed: ts, commit: value, how: note, first: round, bar });
+      landings += 1;
+      if (item.repairs) prs.get(item.repairs).repaired = true;
     } else if (event === 'repair') {
       if (pr === value || prs.get(value)?.side !== side || !prs.get(value).landed) fail('Name the landed PR of the same author that this one repairs.');
-      item.unpaid = true;
+      Object.assign(item, { unpaid: true, repairs: value });
+      if (item.landed) prs.get(value).repaired = true;
     } else if (event === 'penalty') {
       if (!(Number(value) < 0)) fail('A penalty is a negative number of credits.');
       penalties[side] += Number(value);
       item.unpaid = true;
-    } else if (event === 'dropped') item.dropped = true;
-    else fail(`Unknown event ${event}.`);
+    } else if (event === 'dropped') {
+      item.dropped = true;
+      if (round && !round.done) {
+        round.cancelled = true;
+        finish(round, ts);
+      }
+    } else fail(`Unknown event ${event}.`);
   }
-  return { prs: [...prs.values()], penalties, minutes, breaks, reviewers: reviewers ?? [] };
+  return state();
 }
 
-// A change never earns more than it did when it landed, so a repair wins back at most that.
+// Reviews that the author caused by sending another version. A rebase after a conflict is free.
+const reviewsUsed = item => item.rounds.filter(round => round.type === 'sent' && round.started).length;
+
+function worth(item, round, bar, name) {
+  const pick = key => name ? round.verdicts[name]?.[key] ?? 0 : average(round, key);
+  const value = pick('value');
+  if (value < 0) return -(value ** 2);
+  const above = Math.max(0, pick('quality') - bar) / (10 - bar);
+  return 10 * value * above ** 2 * 0.8 ** (reviewsUsed(item) - 1);
+}
+
+// A rescore can only lower the credits. After a repair by the author, it can win back at most what the change first earned.
 // The repair itself and a change that involved cheating can only cost credits.
-function earned(item, pick = scores => mean(Object.values(scores))) {
+function earned(item, name) {
   if (!item.landed) return 0;
-  return Math.min(credits(pick(item.first)), credits(pick(item.rounds.at(-1))), item.unpaid ? 0 : Infinity);
+  const first = worth(item, item.first, item.bar, name);
+  const credits = item.rounds.filter(round => round.type === 'rescore' && round.done && !round.cancelled)
+    .reduce((now, round) => Math.min(round.repaired ? first : now, worth(item, round, item.bar, name)), first);
+  return item.unpaid ? Math.min(credits, 0) : credits;
 }
 
-function credit(prs, penalties, side, pick) {
-  return prs.filter(item => item.side === side).reduce((sum, item) => sum + earned(item, pick), penalties[side]);
+function credit({ prs, penalties }, side, name) {
+  return prs.filter(item => item.side === side).reduce((sum, item) => sum + earned(item, name), penalties[side]);
 }
 
-function standings({ prs, penalties, minutes, breaks, reviewers }) {
+function next({ prs, away, bar, turn, freeSince, closing, landings }) {
+  const label = item => `#${item.pr} from ${item.side}`;
+  const last = item => item.rounds.at(-1);
+  const open = prs.filter(item => !item.dropped);
+  const busy = open.find(item => last(item)?.started && !last(item).done);
+  const waiting = open.filter(item => last(item) && !last(item).started).sort((a, b) => a.rounds.at(-1).at < b.rounds.at(-1).at ? -1 : 1);
+  const free = waiting.filter(item => last(item).type !== 'sent');
+  const line = side => waiting.filter(item => last(item).type === 'sent' && (!side || item.side === side));
+
+  if (busy) {
+    const given = Object.keys(last(busy).verdicts);
+    console.log(`Under review: ${label(busy)}, ${given.length ? `verdicts in from ${given.join(' and ')}` : 'no verdict yet'}.`);
+  } else if (free.length) console.log(`Next: ${label(free[0])}, a ${last(free[0]).type === 'rescore' ? 'rescore' : 'rebase'} that uses no turn.`);
+  else if (landings >= landingsPerCheck) console.log(`Next: the product check, because ${landings} changes landed since the last one.`);
+  else if (!turn || line(turn).length) {
+    const [first] = line(turn);
+    console.log(first ? `Next: ${label(first)}.` : 'Next: whoever sends a PR first.');
+  } else {
+    const until = new Date(Date.parse(freeSince) + turnMinutes * 6e4);
+    const [first] = line();
+    if (closing || away.has(turn) || until <= new Date()) console.log(first ? `Next: ${label(first)}, because ${turn} did not use its turn.` : 'Next: whoever sends a PR first.');
+    else console.log(`Next: ${turn} has the turn until ${until.toISOString().slice(0, 19)}Z.${first ? ` After that ${label(first)} goes.` : ''}`);
+  }
+  if (waiting.length) console.log(`In line: ${waiting.map(label).join(', ')}.`);
+  for (const item of open.filter(item => !item.landed && last(item)?.done && !last(item).cancelled)) {
+    const result = outcome(item, bar);
+    const points = scored(last(item)).length ? ` Value ${show(average(last(item), 'value'))}, quality ${show(average(last(item), 'quality'))}.` : '';
+    console.log(`${label(item)}: ${result.text}.${points}${result.lands ? ` It would earn ${item.unpaid ? 'nothing by itself' : show(worth(item, last(item), bar))}.` : ''}`);
+  }
+}
+
+function standings(state) {
+  const { prs, penalties, breaks, bar, panel } = state;
   const of = side => prs.filter(item => item.side === side);
   const row = (...cells) => console.log(`| ${cells.map(cell => String(cell).replaceAll('|', '\\|')).join(' | ')} |`);
   const head = (title, ...cells) => {
@@ -91,47 +234,58 @@ function standings({ prs, penalties, minutes, breaks, reviewers }) {
     row(...cells.map(() => '---'));
   };
   const hours = item => (Date.parse(item.landed) - Date.parse(item.started)) / 36e5;
+  const landed = prs.filter(item => item.landed);
 
   head('Standings', '', 'Red', 'Blue');
   const both = (label, value) => row(label, ...sides.map(value));
-  both('**Credits**', side => `**${show(credit(prs, penalties, side))}**`);
+  both('**Credits**', side => `**${show(credit(state, side))}**`);
   both('Penalties in that', side => penalties[side]);
   both('PRs opened', side => of(side).length);
   both('PRs landed', side => of(side).filter(item => item.landed).length);
   both('PRs dropped', side => of(side).filter(item => item.dropped).length);
+  both('Reviews per PR', side => show(mean(of(side).filter(reviewsUsed).map(reviewsUsed))));
   both('Average hours from start to landing', side => show(mean(of(side).filter(item => item.landed).map(hours))));
-
-  both('Review minutes', side => minutes[side]);
+  console.log(`\nThe bar is ${bar ?? 'not set'} and the reviewers are ${panel?.join(', ') ?? 'not set'}.`);
 
   if (breaks.length) {
     head('Interruptions', 'When', 'Who', 'What', 'Credits of Red then', 'Credits of Blue then', 'Why');
     for (const { ts, side, event, red, blue, note } of breaks) row(ts, side, event, show(red), show(blue), note);
   }
 
-  head('Landed changes', 'PR', 'By', 'Change', 'How', 'Commit', 'Hours', ...reviewers, 'Credits');
-  for (const item of prs.filter(item => item.landed)) {
-    row(`#${item.pr}`, item.side, item.title, item.how, item.commit, show(hours(item)),
-      ...reviewers.map(name => item.rounds.at(-1)[name]), show(earned(item)));
+  head('Landed changes', 'PR', 'By', 'Kind', 'Change', 'How', 'Commit', 'Hours', 'Reviews', 'Value and quality', 'Credits');
+  for (const item of landed) {
+    row(`#${item.pr}`, item.side, item.kind, item.title, item.how, item.commit, show(hours(item)), reviewsUsed(item),
+      Object.entries(lastDone(item).verdicts).map(([name, v]) => `${name} ${v.value} and ${v.quality}`).join(', '), show(earned(item)));
+  }
+
+  head('Kinds of work', 'Kind', 'Landed by Red', 'Landed by Blue', 'Average value', 'Average quality', 'Credits');
+  for (const kind of kinds) {
+    const some = landed.filter(item => item.kind === kind);
+    row(kind, ...sides.map(side => some.filter(item => item.side === side).length),
+      ...['value', 'quality'].map(key => show(mean(some.map(item => average(lastDone(item), key))))),
+      show(some.reduce((sum, item) => sum + earned(item), 0)));
   }
 
   // First scores only. Later rounds follow from what the reviewers already said.
-  const gap = name => {
-    const [red, blue] = sides.map(side => mean(of(side).filter(item => item.rounds.length).map(item => item.rounds[0][name])));
-    return { red, blue, gap: red - blue };
-  };
-  head('Reviewers', 'Reviewer', 'First score for Red', 'First score for Blue', 'Leans to', 'Credits for Red alone', 'Credits for Blue alone');
-  for (const name of reviewers) {
-    const own = gap(name);
-    const lean = own.gap - mean(reviewers.filter(other => other !== name).map(other => gap(other).gap));
-    row(name, show(own.red), show(own.blue),
+  // Each score is compared with the other reviewers of the same round, so a replaced reviewer still compares fairly.
+  const firsts = prs.map(item => ({ side: item.side, round: item.rounds.find(round => round.done && !round.cancelled && scored(round).length > 1) })).filter(first => first.round);
+  const total = verdict => (verdict.value + verdict.quality) / 2;
+  const names = [...new Set(prs.flatMap(item => item.rounds).flatMap(round => Object.keys(round.verdicts)))];
+  head('Reviewers', 'Reviewer', 'First value and quality for Red', 'First value and quality for Blue', 'Leans to', 'Credits for Red alone', 'Credits for Blue alone', 'Minutes per review');
+  for (const name of names) {
+    const own = side => firsts.filter(first => first.side === side && 'value' in (first.round.verdicts[name] ?? {})).map(first => first.round);
+    const above = side => mean(own(side).map(round => total(round.verdicts[name]) - mean(scored(round).filter(v => v !== round.verdicts[name]).map(total))));
+    const lean = above('red') - above('blue');
+    const minutes = prs.flatMap(item => item.rounds).filter(round => name in round.verdicts).map(round => round.verdicts[name].minutes);
+    row(name, ...sides.map(side => ['value', 'quality'].map(key => show(mean(own(side).map(round => round.verdicts[name][key])))).join(' and ')),
       !Number.isFinite(lean) ? '–' : Math.abs(lean) < 0.05 ? 'neither' : `${lean > 0 ? 'Red' : 'Blue'} by ${show(Math.abs(lean))}`,
-      ...sides.map(side => show(credit(prs, penalties, side, scores => scores[name]))));
+      ...sides.map(side => show(credit(state, side, name))), show(mean(minutes)));
   }
-  console.log('\nA lean is how much more a reviewer favors one side than the other two reviewers do, in points per PR.');
+  console.log('\nA lean is how much more a reviewer favors one side than the others on the same PRs do, in points per PR.');
 }
 
-if (!file || ![0, 5].includes(entry.length)) {
-  fail('Usage: ledger.mjs <ledger> [<event> <red|blue|-> <pr|-> <value> <note>]');
+if (!file || !(entry.length === 0 || entry.length === 5 || (entry.length === 1 && entry[0] === 'next'))) {
+  fail('Usage: ledger.mjs <ledger> [next | <event> <red|blue|-> <pr|-> <value> <note>]');
 }
 const columns = ['ts', 'event', 'side', 'pr', 'value', 'note'];
 const rows = existsSync(file)
@@ -139,9 +293,9 @@ const rows = existsSync(file)
     .map(line => Object.fromEntries(line.split('\t').map((cell, i) => [columns[i], cell])))
   : [];
 
-if (entry.length) {
+if (entry.length === 5) {
   const cells = [new Date().toISOString().slice(0, 19) + 'Z', ...entry.map(cell => cell.replace(/\s+/g, ' ').trim())];
   replay([...rows, Object.fromEntries(cells.map((cell, i) => [columns[i], cell]))]);
   mkdirSync(path.dirname(file), { recursive: true });
   appendFileSync(file, (existsSync(file) ? '' : columns.join('\t') + '\n') + cells.join('\t') + '\n');
-} else standings(replay(rows));
+} else (entry.length ? next : standings)(replay(rows));
