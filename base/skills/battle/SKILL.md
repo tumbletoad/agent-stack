@@ -64,7 +64,7 @@ Work that is hard to review should cost its author time, and not the opponent.
 ### Land a PR
 
 1. Confirm that the three verdicts and the passed full checks are for the current head, and that it merges without a conflict. The checks do not run again because the trunk moved. A conflict goes back to the contestant. After a rebase that changed the patch, the reviewers look at the difference.
-2. Squash-merge it with a tool that sets the final message and pins the head, as **git-workflow** describes. One commit then holds one improvement and can be reverted alone. End the message with `Contestant: Red` or `Contestant: Blue`. Model credits wait until the merge into the default branch.
+2. Squash-merge it with a tool that sets the final message and pins the head, as **git-workflow** describes. One commit then holds one improvement, or one bundle with its items listed, and can be reverted alone. End the message with `Contestant: Red` or `Contestant: Blue`. Model credits wait until the merge into the default branch.
 3. Run the quick checks on the trunk. Let the full checks run on it in the background. One run on the newest trunk covers every landing before it. A new landing can cancel that run, so land at most three PRs past the last trunk that passed, and then wait for the result. For CI on the trunk, open a PR from the trunk to the default branch after the first landing, titled `Do not merge: battle <slug>`. Make it a draft only when CI also runs on drafts.
 4. When the trunk fails, land nothing else until you found the cause. Revert that commit, score it as **Take credits back** says, and tell its author.
 5. Record the landing, and tell both contestants what landed, the credits, and the totals.

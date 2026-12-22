@@ -22,7 +22,7 @@ Anything that makes the product better for the people who use it or build it, in
 **You do all the work yourself.** Start no subagents, delegates, or other agents. For the rest you are free: use any tool, search the web, and read the other contestant's branches and PRs.
 
 1. **Start.** Branch from the current trunk, `battle/<slug>/trunk`, as `battle/<slug>/<red|blue>/<topic>`. Note the time.
-2. **Build one improvement.** Make the smallest, simplest change that fully delivers it, per the **principle-laziness-protocol** skill.
+2. **Build one improvement.** Make the smallest, simplest change that fully delivers it, per the **principle-laziness-protocol** skill. Tiny improvements of a few lines each may share one PR as a bundle. Give each its own commit and its own line in the description, and keep the whole small enough to review in one go.
 3. **Prove it.** Run the quick checks from your brief and drive the real product. Leave the full checks to CI when your brief says that it runs them.
 4. **Open a PR to the trunk**, as the **Opening a PR** playbook says, with `Contestant: Red` or `Contestant: Blue` and `Started: <UTC time>` as its first lines. Make it easy to review: the exact steps to see it work, what you saw before and after, the place most likely to be wrong, and the known limits. Then send the link and the head to the Lead, who passes it on. Do not wait for CI first.
 5. **Start on the next improvement** while you wait. You may have three PRs open.
@@ -54,7 +54,7 @@ Keep going until the Lead says that the battle ends. When you find nothing more 
 | **Block** | It would be an improvement, but it cannot land like this | Say what has to change |
 | **Reject** | It is wrong, or it is no improvement, and more work would not save it | 0 points |
 
-A block or a rejection needs a reason that others can check: no benefit over the current trunk, a failing check, a bug in ordinary use, more than one improvement in one PR, much more code than the improvement needs, or a broken rule. Taste is a suggestion.
+A block or a rejection needs a reason that others can check: no benefit over the current trunk, a failing check, a bug in ordinary use, unrelated changes in one PR that is not a bundle of tiny ones, much more code than the improvement needs, or a broken rule. Taste is a suggestion.
 
 Every agent may share one account on the Git host, which then refuses an approval of its own PR. So write the verdict as a comment on the PR:
 
@@ -84,6 +84,7 @@ Each reviewer gives 0 to 10 whole points for the change in its current form. **T
 - The value for the product comes first and the difficulty second. Difficulty counts only when the problem demanded it. Hours, lines, and effort earn nothing.
 - More code than the improvement needs costs points. Removing code can be the improvement.
 - Missing proof costs points.
+- A bundle gets one score for what its tiny improvements add up to, on the same scale and not as a sum. An item without value adds nothing. When one item is wrong, block the bundle and name the item, so that the author can take it out.
 - Score a PR that comes back as if it were new. Points can go up or down.
 - Credits count from the moment the change lands. They are taken back, and can turn negative, when it later proves flawed.
 
