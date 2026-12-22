@@ -54,7 +54,7 @@ If you maintain that repository, run `node app/stack.mjs setup --maintainer` ins
 | [Coordination](base/skills/base-agent/coordination.md) | When to delegate, what a brief contains, and how many agents to run |
 | [Playbooks](base/skills/base-agent/playbooks) | Steps for one kind of task, such as a bug fix, a refactoring, or shipping a PR |
 | `principle-*` skills | One engineering principle each, read when a line in the base agent is not enough |
-| Other skills | Git workflow, technical writing, benchmarks, plan review, council, swarm, and a decision log |
+| Other skills | Git workflow, technical writing, benchmarks, plan review, council, swarm, a battle between two models, and a decision log |
 
 ## How the layers work
 

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Battle"
+  short_description: "Two models compete to improve one product"
+  default_prompt: "Use $battle to let two models compete at improving this project."
+
+policy:
+  allow_implicit_invocation: false

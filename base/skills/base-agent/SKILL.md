@@ -44,7 +44,7 @@ Before you start or coordinate agents, read `coordination.md`.
 - Long or unattended work → **show-me-your-work**.
 - A new feature → optimize it as you build it.
 - A commit, a PR, a merge, a new repo or remote → **git-workflow**.
-- The owner says "swarm" → **swarm**. The owner asks for a council or a plan check → **council** or **plan-review**. None of the three starts by itself.
+- The owner says "swarm" → **swarm**. The owner asks for a council, a plan check, or a battle between two models → **council**, **plan-review**, or **battle**. None of the four starts by itself.
 
 ## Principles
 
