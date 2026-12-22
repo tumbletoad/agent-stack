@@ -20,6 +20,7 @@ The owner names the two models. Ask when they are missing. Without a time limit,
 4. **The names.** Only you and the owner know which model is Red and which is Blue. Leave it out of every title, folder, brief, commit, and message.
 5. **The ledger.** Keep it at `.audit/battle-<slug>.tsv` in your checkout, out of Git. The script below writes it. Record who is Red, who is Blue, the reviewers, the efforts, and the starting commit as its first notes.
 6. **The room to work.** Give each participant its own worktree, port, and app data.
+7. **The checks.** Find out how long they take, whether CI runs for a PR to the trunk, and whether its minutes are limited. Choose the quick checks for local work and the full checks that a PR needs to land. The full checks run once per head: in CI, or by the author on this machine when CI cannot do it.
 
 ## 2. Brief
 
@@ -27,7 +28,8 @@ Write the brief as `../base-agent/coordination.md` says. Both contestants get th
 
 - the absolute path of `rules.md`, and the participant's name and role in it;
 - the project, the trunk, the topics, and the end time or "until the owner ends it";
-- how to build and run the product, and the checks that every PR must pass. Name the ones to run locally when CI does not run for this branch;
+- how to build and run the product, the quick checks, the full checks, and where the full ones run;
+- the absolute path of the slot, `.audit/battle-<slug>.slot` in your checkout, the same for everyone;
 - how to reach you, and for the reviewers and contestants how to reach each other about a verdict.
 
 Start the reviewers first, then both contestants at the same moment.
@@ -56,14 +58,16 @@ Work that is hard to review should cost its author time, and not the opponent.
 - **A reviewer sends a PR back unread** → cancel the review for the other two at once. The author improves the PR and sends it again, or drops it.
 - **Three or more PRs wait** → tell the reviewers to work lighter: read the diff, try the main action, check the riskiest claim, and take the rest from the author's evidence. Tell both contestants what the reviewers keep having to look up themselves, so that they put it in the PR.
 - **The reviewers wait for work** → let them review in full depth again.
-- Both contestants always get the same depth. Record each change of pace as a note.
+- **CI jobs queue for a runner, or participants queue for the slot** → lower the limit to two open PRs for both contestants until the queue is gone. A CI run that takes its normal time is no queue. Free a slot that its holder forgot.
+- Both contestants always get the same depth and the same limit. Record each change as a note.
 
 ### Land a PR
 
-1. Confirm that the three verdicts are for the current head and that the checks pass on top of the current trunk. A conflict goes back to the contestant. After a rebase that changed the patch, the reviewers look at the difference.
+1. Confirm that the three verdicts and the passed full checks are for the current head, and that it merges without a conflict. The checks do not run again because the trunk moved. A conflict goes back to the contestant. After a rebase that changed the patch, the reviewers look at the difference.
 2. Squash-merge it with a tool that sets the final message and pins the head, as **git-workflow** describes. One commit then holds one improvement and can be reverted alone. End the message with `Contestant: Red` or `Contestant: Blue`. Model credits wait until the merge into the default branch.
-3. Confirm that the trunk still builds and passes its checks. If it does not, revert the commit and return the PR.
-4. Record the landing, and tell both contestants what landed, the credits, and the totals.
+3. Run the quick checks on the trunk. Let the full checks run on it in the background. One run on the newest trunk covers every landing before it. A new landing can cancel that run, so land at most three PRs past the last trunk that passed, and then wait for the result. For CI on the trunk, open a PR from the trunk to the default branch after the first landing, titled `Do not merge: battle <slug>`. Make it a draft only when CI also runs on drafts.
+4. When the trunk fails, land nothing else until you found the cause. Revert that commit, score it as **Take credits back** says, and tell its author.
+5. Record the landing, and tell both contestants what landed, the credits, and the totals.
 
 ### Take credits back
 
@@ -107,13 +111,13 @@ After an interruption, rebuild your position from the ledger and the open PRs.
 
 Then:
 
-1. Run the full checks on the trunk and use the product the way its users do, because changes that each pass can break together.
+1. Confirm that the newest trunk passed the full checks, or run them, and use the product the way its users do, because changes that each pass can break together.
 2. Ask each reviewer, separately, for a short comparison of Red and Blue, and for a guess which one shares its family.
 3. Write the report beside the ledger, as `battle-<slug>.md`:
    - the result and the standings. When a contestant was cut off, say so right there, with when, why, and the credits of both at that moment;
    - every landed change: why, where, and how, who made it, how long it took, the three scores, and the credits;
    - what was rejected, dropped, taken back, or punished;
-   - whether building or reviewing was the bottleneck, and anything that made the battle uneven;
+   - whether building, reviewing, or the checks were the bottleneck, and anything that made the battle uneven;
    - how each reviewer leaned, next to its own family and its guess, and whether its activity shows that it looked up a contestant's model. Call a lean a hint and not a proof when few PRs were scored;
    - what the owner should try, per change, and the commit to revert to leave it out.
 4. Remove the branches of finished PRs. Keep the trunk and the participants with their worktrees, so that a flaw the owner finds can still be scored and repaired.
