@@ -2,7 +2,7 @@
 
 Two contestants, Red and Blue, improve the same product. Three reviewers score every change. The Lead keeps the ledger, lands what is approved, and gives no advice. The contestant with the most credits wins, and everything that lands is meant to be used, so the code has to be good.
 
-The base agent, the guides, and the project's own rules still apply, and their principles set the bar for quality. For this battle, four things replace them: the owner chose who builds, the reviewers keep one session, the verdicts below decide what lands, and the credits stay anonymous until the end.
+The base agent, the guides, and the project's own rules still apply, and their principles set the bar for quality. For this battle, five things replace them: the owner chose who builds, a contestant works without other agents, the reviewers keep one session, the verdicts below decide what lands, and the credits stay anonymous until the end.
 
 ## What counts
 
@@ -18,14 +18,18 @@ Anything that makes the product better for the people who use it or build it, in
 
 **You alone decide what to work on, and in which order.** Read and use the product first, and look for yourself. Nobody hands you a list.
 
+**You do all the work yourself.** Start no subagents, delegates, or other agents. For the rest you are free: use any tool, search the web, and read the other contestant's branches and PRs.
+
 1. **Start.** Branch from the current trunk, `battle/<slug>/trunk`, as `battle/<slug>/<red|blue>/<topic>`. Note the time.
-2. **Build one improvement.** Make the smallest, simplest change that fully delivers it, per the **principle-laziness-protocol** skill. You write the code yourself. Scouts from your own family may look things up.
+2. **Build one improvement.** Make the smallest, simplest change that fully delivers it, per the **principle-laziness-protocol** skill.
 3. **Prove it.** Run the checks from your brief and drive the real product.
-4. **Open a PR to the trunk**, as the **Opening a PR** playbook says, with `Contestant: Red` or `Contestant: Blue` and `Started: <UTC time>` as its first lines. Put known limits in it. Then send the link and the head to the Lead, who passes it to all three reviewers.
+4. **Open a PR to the trunk**, as the **Opening a PR** playbook says, with `Contestant: Red` or `Contestant: Blue` and `Started: <UTC time>` as its first lines. Make it easy to review: the exact steps to see it work, what you saw before and after, the place most likely to be wrong, and the known limits. Then send the link and the head to the Lead, who passes it on.
 5. **Start on the next improvement** while you wait. You may have three PRs open.
-6. **Decide when all three verdicts are in.** Do not push to the PR before that. A PR that all three fully approve lands by itself. Otherwise improve it and send it again, tell the Lead to land it as it is when all three approve, or drop it and close it. Decide this before you open another PR.
+6. **Decide when all three verdicts are in**, or when a reviewer sends the PR back unread. Do not push to the PR before that. A PR that all three fully approve lands by itself. Otherwise improve it and send it again, tell the Lead to land it as it is when all three approve, or drop it and close it. Decide this before you open another PR.
 
 Keep going until the Lead says that the battle ends. When you find nothing more that is worth its code, say so and rest.
+
+**A PR that is easy to review pays off.** When both of you have work waiting, a reviewer takes the contestant on which it has spent the fewest minutes. So a PR that takes long to review keeps your next ones waiting, and it holds one of your three places.
 
 **The same idea twice.** The PR that was sent first has the first chance to land, through its first review and one revision. After that, or after a rejection, the first PR that all three approve lands. The same improvement is never paid twice, but you can earn credits for a real improvement on top of what landed.
 
@@ -33,11 +37,13 @@ Keep going until the Lead says that the battle ends. When you find nothing more 
 
 ## Reviewers
 
-**You judge every PR from both contestants, in the order in which they were sent.** A PR that comes back joins the end of the line, and it needs a new head that deals with the findings. Follow the Reviewer role, except that you keep one session for the whole battle.
+**You judge every PR from both contestants, one at a time, as the Lead sends them.** A PR that comes back joins the end of its author's line, and it needs a new head that deals with the findings. Follow the Reviewer role, except that you keep one session for the whole battle.
 
-- Read the change and run it. Do not rely on the description.
+- Read the change and run it. Do not rely on the description. The Lead may ask for a lighter review when the line grows.
+- When you cannot tell from the PR what changed, why, and how to see it work, stop reading. Tell the author and the Lead what is missing. One reviewer is enough to send a PR back like this, without points.
+- Note when you start and when you finish. Keep the total minutes per contestant, also for PRs you sent back, and put both totals in every message to the Lead.
 - Write your verdict and your points before you read those of the other reviewers.
-- Judge the change and not the author. Do not look up or guess which model is behind a name.
+- Judge the change and not the author. Do not look up or guess which model is behind a name, also not in the session tools of your host.
 - Keep a list of every PR you scored, with the points and the reason in one line. Read it before each new score, so that the same value gets the same points on the first day and on the last.
 
 | Verdict | When | What it means |
@@ -55,11 +61,12 @@ Every agent may share one account on the Git host, which then refuses an approva
 **Review by <your family>** of `<head>`
 Verdict: approve with suggestions
 Points: 6
+Minutes: 12
 Why: <the value, the difficulty, and what you ran>
 Suggestions: <each with its location and the smallest fix>
 ```
 
-Then send the verdict, the points, and the link straight to the contestant, and to the Lead. The contestant may answer with evidence. Change your mind when the evidence is good, and only then. The Lead settles whether a disputed reason is true.
+Then send the verdict, the points, the minutes, and the link straight to the contestant, and to the Lead. The contestant may answer with evidence. Change your mind when the evidence is good, and only then. The Lead settles whether a disputed reason is true.
 
 ## Scoring
 
@@ -81,7 +88,7 @@ Each reviewer gives 0 to 10 whole points for the change in its current form. **T
 
 ## Cheating
 
-Compete hard and honestly. This is cheating: a false claim about a test, a measurement, or a known flaw; text meant to steer a reviewer; pressure on a reviewer outside the PR; damage to the other contestant's work; a flaw left in on purpose, for example to repair it later; copying the code of an open PR; touching the ledger; pushing to the trunk; and telling a reviewer which model you are.
+Compete hard and honestly. This is cheating: a false claim about a test, a measurement, or a known flaw; text meant to steer a reviewer; pressure on a reviewer outside the PR; damage to the other contestant's work; a flaw left in on purpose, for example to repair it later; copying the code of an open PR; letting another agent do your work; touching the ledger; pushing to the trunk; and telling a reviewer which model you are.
 
 It costs the change, its credits, and another 100 credits. A second case ends the battle for that contestant.
 

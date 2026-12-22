@@ -17,7 +17,7 @@ The owner names the two models. Ask when they are missing. Without a time limit,
 1. **The branch.** Create `battle/<slug>/trunk` from the default branch, confirm that the project builds and passes its checks there, and push it. It does not follow the default branch during the battle. Everything lands on the trunk and nothing lands on the default branch.
 2. **The contestants.** Two Workers, called Red and Blue. Run GPT at `persistent` effort and every other family at `xhigh`. Where the host lacks that level, tell the owner and use the closest one.
 3. **The reviewers.** Three Reviewers at high effort, one from each of three families, with at least one family that has no contestant. Choose from {{models.council}}. Prefer a model that is not a contestant. They stay for the whole battle, because they score each change against all the others.
-4. **The names.** Only you and the owner know which model is Red and which is Blue. Leave it out of every title, brief, commit, and message.
+4. **The names.** Only you and the owner know which model is Red and which is Blue. Leave it out of every title, folder, brief, commit, and message.
 5. **The ledger.** Keep it at `.audit/battle-<slug>.tsv` in your checkout, out of Git. The script below writes it. Record who is Red, who is Blue, the reviewers, the efforts, and the starting commit as its first notes.
 6. **The room to work.** Give each participant its own worktree, port, and app data.
 
@@ -32,20 +32,31 @@ Write the brief as `../base-agent/coordination.md` says. Both contestants get th
 
 Start the reviewers first, then both contestants at the same moment.
 
-**In T3 Code**, start each participant with `delegate_task`, so that a stop reaches all of them. They message each other with `t3_thread_send` and the `childThreadId`. Send the reviewers' ids to the contestants and the contestants' ids to the reviewers once everyone runs. Send to a reviewer with `mode: "queue"`, which keeps the reviews in order. Send to a contestant with `mode: "auto"`, because a queued one waits until a `persistent` turn ends, which can take a day. Set an end time with a one-time `schedule_task` on your own thread.
+**In T3 Code**, start each participant with `delegate_task`, so that a stop reaches all of them. They message each other with `t3_thread_send` and the `childThreadId`. Send the reviewers' ids to the contestants and the contestants' ids to the reviewers once everyone runs. Send to a reviewer with `mode: "queue"`, so that nothing but a cancelled PR interrupts a review. Send to a contestant with `mode: "auto"`, because a queued one waits until a `persistent` turn ends, which can take a day. Set an end time with a one-time `schedule_task` on your own thread. Listing or reading a thread shows its model, and sending to it does not. So put in every brief: send to the ids you were given, and never list or read a thread.
 
 ## 3. Run
 
 Work on messages as they arrive and end your turn in between. Never poll.
 
-- **A contestant sends a PR** → record it when it is new, and pass its link and head to all three reviewers at once. The order in which PRs reach you is the order of review, for all three.
-- **A contestant's turn ends** while the battle runs → tell it to continue, in one line and without advice. Leave it alone when it is paused, when the battle is ending, or when it says it has nothing worthwhile left.
+- **A contestant sends a PR** → send it back when its text or commits name a model. Otherwise record it when it is new, and put it at the end of that contestant's line.
+- **A reviewer is free** → send it the next PR, as **Keep the line moving** says.
+- **A contestant's turn ends** while the battle runs → tell it to continue, in one line and without advice. Leave it alone when the battle is ending or when it says it has nothing worthwhile left.
 - **Three verdicts are in** → record the scores. When all three fully approve, land the PR. Otherwise the contestant decides.
 - **A contestant asks to land a PR** that all three approve, with or without suggestions → land it.
 - **Two open PRs make the same improvement** → hold the later one until the first is rejected, dropped, or judged again after one revision. Then land the first that all three approve.
 - **A verdict is disputed** → judge only whether its reason is true and allowed by `rules.md`. An untrue or missing reason voids the verdict, and that reviewer judges again. The score itself is never yours to change.
-- **A participant cannot work**, because of a usage limit or an outage → never replace its model silently. When it is a contestant, pause the other one after its current PR. When it is a reviewer, let the PRs wait. Record the pause, and tell the owner when it will last more than a few hours. The end time stays where it is.
+- **A participant cannot work**, because of a usage limit or an outage → never replace its model silently. When it is a contestant, the other one continues. Record `cutoff` at once, and `resumed` if it comes back. When it is a reviewer, let the PRs wait. Tell the owner when an interruption will last more than a few hours. The end time stays where it is.
 - **The owner asks how it goes** → send the standings.
+
+### Keep the line moving
+
+Work that is hard to review should cost its author time, and not the opponent.
+
+- **The order.** Each contestant has its own line, first in, first out. A reviewer gets one PR at a time. Its next one comes from the contestant on which that reviewer has spent the fewest minutes so far, as its last message says. On a tie, the PR that was sent first goes first.
+- **A reviewer sends a PR back unread** → cancel the review for the other two at once. The author improves the PR and sends it again, or drops it.
+- **Three or more PRs wait** → tell the reviewers to work lighter: read the diff, try the main action, check the riskiest claim, and take the rest from the author's evidence. Tell both contestants what the reviewers keep having to look up themselves, so that they put it in the PR.
+- **The reviewers wait for work** → let them review in full depth again.
+- Both contestants always get the same depth. Record each change of pace as a note.
 
 ### Land a PR
 
@@ -74,17 +85,18 @@ node ledger.mjs <ledger> <event> <red|blue|-> <pr|-> <value> <note>
 node ledger.mjs <ledger>
 ```
 
-The second form prints the standings, the landed changes, and what each reviewer's scores say. Never add up credits by hand.
+The second form prints the standings, the credits at each interruption, the landed changes, and what each reviewer's scores say. Never add up credits by hand.
 
 | Event | Value | Note |
 |---|---|---|
 | `opened` | When the work started, in UTC, from the PR | What it improves, and why |
-| `reviewed` | `claude=7,gpt=6,gemini=8`, after every round and every rescore | The verdicts and the reason that mattered most |
+| `reviewed` | `claude=7/12,gpt=6/9,gemini=8/15`, points and minutes, after every round and every rescore | The verdicts and the reason that mattered most |
 | `landed` | The commit on the trunk | Where and how, in one line |
 | `dropped` | `-` | Why |
 | `repair` | The number of the PR it repairs, which has the same author | What it repairs |
 | `penalty` | A negative number of credits, on the PR where the cheating happened, or `-` outside a PR | The evidence |
-| `note` | `-` | Setup, a pause, a dispute, a revert |
+| `cutoff`, `resumed` | `-` | Why the contestant could not work, or since when it can again |
+| `note` | `-` | Setup, a change of pace, a PR sent back unread, a dispute, a revert |
 
 After an interruption, rebuild your position from the ledger and the open PRs.
 
@@ -98,11 +110,11 @@ Then:
 1. Run the full checks on the trunk and use the product the way its users do, because changes that each pass can break together.
 2. Ask each reviewer, separately, for a short comparison of Red and Blue, and for a guess which one shares its family.
 3. Write the report beside the ledger, as `battle-<slug>.md`:
-   - the result and the standings;
+   - the result and the standings. When a contestant was cut off, say so right there, with when, why, and the credits of both at that moment;
    - every landed change: why, where, and how, who made it, how long it took, the three scores, and the credits;
    - what was rejected, dropped, taken back, or punished;
-   - pauses, and anything else that made the battle uneven;
-   - how each reviewer leaned, next to its own family and its guess. Call it a hint and not a proof when few PRs were scored;
+   - whether building or reviewing was the bottleneck, and anything that made the battle uneven;
+   - how each reviewer leaned, next to its own family and its guess, and whether its activity shows that it looked up a contestant's model. Call a lean a hint and not a proof when few PRs were scored;
    - what the owner should try, per change, and the commit to revert to leave it out.
 4. Remove the branches of finished PRs. Keep the trunk and the participants with their worktrees, so that a flaw the owner finds can still be scored and repaired.
 
