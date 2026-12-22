@@ -14,7 +14,7 @@ Decide the two separately, for the PR as a whole. A project's stricter rules and
 
 ## Review
 
-1. Give a fresh session of {{models.review}} the Reviewer role, the goal, the base and head SHAs, the scope, and the proof so far. Use a separate session even when the same model wrote it.
+1. Start a fresh session in the Reviewer role, on a model from another family than the implementer where possible. The choice is {{models.review}}. Give it the goal, the base and head SHAs, the scope, and the proof so far.
 2. One reviewer is the default. Add a second only when you can finish this sentence: "I would change my decision if we found ___."
 3. Read the diff and check the result yourself. For each material finding, reproduce it, fix it, or say with evidence why the current approach stays.
 4. A change after the review gets the same treatment: a focused review of the new part and the earlier concerns, unless the new part is an obvious correction.

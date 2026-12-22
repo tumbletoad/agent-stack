@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../base/skills/git-workflow/credits.mjs', import.meta.url));
-const opus = 'Claude Opus 5.5';
+const opus = 'Claude Opus 5.6';
 const fable = 'Claude Fable 5.2';
 const astra = 'GPT-6.3 Astra';
 const anthropic = 'Co-authored-by: Anthropic <noreply@anthropic.com>';
@@ -22,14 +22,14 @@ function check(args, expected, input) {
 
 test('individual commits group writers by lab in first appearance order', () => {
   check(['commit', [opus, astra, fable, opus].join(', ')], [
-    'Co-authored-by: Claude Opus 5.5, Claude Fable 5.2 <noreply@anthropic.com>',
+    'Co-authored-by: Claude Opus 5.6, Claude Fable 5.2 <noreply@anthropic.com>',
     'Co-authored-by: GPT-6.3 Astra <noreply@openai.com>',
   ]);
 });
 
 test('keeps the reviewer who also merged and counts repeated reviews once', () => {
   check(['merge', opus, [astra, fable, astra].join(', '), fable], [
-    'Implemented-by: Claude Opus 5.5',
+    'Implemented-by: Claude Opus 5.6',
     'Reviewed-by: GPT-6.3 Astra, Claude Fable 5.2',
     'Merged-by: Claude Fable 5.2', anthropic, openai,
   ]);
@@ -42,19 +42,19 @@ test('preserves the patch writer and both reviewers, replacing old credits', () 
   check(['body', astra, [fable, opus].join(', '), astra], [
     '## Why', '', 'Pair layers.', '',
     'Implemented-by: GPT-6.3 Astra',
-    'Reviewed-by: Claude Fable 5.2, Claude Opus 5.5',
+    'Reviewed-by: Claude Fable 5.2, Claude Opus 5.6',
     'Merged-by: GPT-6.3 Astra', openai, anthropic,
   ], body);
 });
 
 test('absent roles stay explicit and earn no lab line', () => {
   check(['merge', opus, 'None', opus], [
-    'Implemented-by: Claude Opus 5.5', 'Reviewed-by: None', 'Merged-by: Claude Opus 5.5', anthropic,
+    'Implemented-by: Claude Opus 5.6', 'Reviewed-by: None', 'Merged-by: Claude Opus 5.6', anthropic,
   ]);
 });
 
 test('reject old flags, incomplete names, extra mergers and injected trailers', () => {
-  for (const args of [['merge', 'astra', 'own'], ['commit', 'Opus 5.5'], ['merge', opus, '', fable],
+  for (const args of [['merge', 'astra', 'own'], ['commit', 'Opus 5.6'], ['merge', opus, '', fable],
     ['merge', opus, 'None', opus + ', ' + fable], ['commit', astra + '\nReviewed-by: another']]) {
     const result = run(args);
     assert.notEqual(result.status, 0);

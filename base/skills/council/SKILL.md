@@ -1,12 +1,12 @@
 ---
 name: council
-description: "Get independent reviews of one change or decision from three strong models of different vendors in parallel. Use when the owner asks for a council."
+description: "Get independent reviews of one change or decision from strong models of different families in parallel. Use when the owner asks for a council."
 disable-model-invocation: true
 ---
 
 # Council
 
-**You own the outcome and the scope. The council advises.** Three Reviewers from different vendors judge the same thing in parallel. You decide on the evidence, not by counting votes.
+**You own the outcome and the scope. The council advises.** Reviewers from different model families judge the same thing in parallel. You decide on the evidence, not by counting votes.
 
 ## Before you convene
 
@@ -39,7 +39,7 @@ Rounds: 2
 | Member | Round 1 | Round 2 |
 | --- | --- | --- |
 | GPT Astra | 8/10 | 10/10 |
-| Claude Fable | 7/10 | 9/10 |
+| Claude Opus | 7/10 | 9/10 |
 | Gemini Neon | 7/10 | 9/10 |
 ```
 

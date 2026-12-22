@@ -17,10 +17,16 @@ For a Director or a Lead, before you start an agent or coordinate with another t
 | Design and user interfaces | {{models.design}} |
 | Clearly defined implementation | {{models.implementation}} |
 | Code review | {{models.review}} |
+| Writing a plan | {{models.plan}} |
 | Plan review | {{models.plan-review}} |
 | Dedicated optimization | {{models.optimization}} |
 | Finding facts | {{models.scout}} |
 | A council | {{models.council}} |
+
+A family is one maker's models, such as Claude, GPT, or Gemini.
+
+- **Delegate inside your own family.** A Claude Lead starts Claude Workers, and they start Claude Scouts. The same goes for GPT, Gemini, and the rest. Where a row names several models, take the one from your family. Where it names none from your family, take the one it names.
+- **Review across families.** Give finished work or a written plan to a Reviewer from another family than its author. When none is available, use a fresh session of the author's family and say so.
 
 A guide can say how to reach a model and when to deviate. When a named model is unavailable, say so. Never substitute one silently.
 

@@ -8,7 +8,7 @@ The rest is for work on the base itself: the public, shared part of an agent set
 
 - A rule, role, playbook, or skill that would help anyone.
 - Nothing private. No person, machine, address, account, employer, customer, or private project, in files or in commit messages. Those go in a private stack.
-- No model assignments. Write "the local guide names the model", and say what to do without one.
+- No fixed model assignments. The defaults in `base/layer.json` describe the kind of model and name current ones as examples. Skills use the `models.*` settings instead of naming a model.
 - Call the person the agents work for "the owner".
 
 ## Before you change anything

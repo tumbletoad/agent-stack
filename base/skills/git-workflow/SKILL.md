@@ -25,7 +25,7 @@ Choose the workflow and merge method for the task, following the repository's ru
 
 - Use a short imperative subject. Explain the reason and any material limits when they are not obvious.
 - Keep PR descriptions free of credits. Omit tool signatures and lists of branch commits.
-- End an individual commit, including a direct commit to main, with one `Co-authored-by` per lab. Name only the models that wrote that change. Writers from one lab share a line, as in `Co-authored-by: Claude Opus 5.5, Claude Fable 5.2 <noreply@anthropic.com>`.
+- End an individual commit, including a direct commit to main, with one `Co-authored-by` per lab. Name only the models that wrote that change. Writers from one lab share a line, as in `Co-authored-by: Claude Opus 5.6, Claude Fable 5.2 <noreply@anthropic.com>`.
 - A project's own rules live in its `AGENTS.md`, such as tag and release rules. They win over this skill.
 
 ## When a PR creates a merge or squash commit

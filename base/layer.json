@@ -1,14 +1,15 @@
 {
   "settings": {
     "owner.name": "the person whose machine and projects these are",
-    "models.lead": "the strongest model you have",
-    "models.design": "the model with the best eye for design",
-    "models.implementation": "a strong coding model",
-    "models.review": "a strong model that did not write the code",
-    "models.plan-review": "a strong model from another vendor than the plan's author",
-    "models.optimization": "a strong model that did not write the code",
-    "models.scout": "a small, fast model",
-    "models.council": "the strongest available model from each of three vendors",
+    "models.lead": "the strongest model you have, such as Claude Opus 5.6, GPT-6.3 Astra or Claude Fable 5.2",
+    "models.design": "a strong model with a good eye for design, such as Claude Opus 5.6 or GPT-6.3 Astra",
+    "models.implementation": "a strong coding model, such as Claude Opus 5.6 or GPT-6.3 Astra",
+    "models.review": "a strong model from another family than the implementer, such as Claude Fable 5.2, Claude Opus 5.6 or GPT-6.3 Astra",
+    "models.plan": "one of the council's models, such as Claude Opus 5.6, Claude Fable 5.2, GPT-6.3 Astra or Gemini 4 Neon",
+    "models.plan-review": "a strong model from another family than the plan's writer, such as Claude Fable 5.2, Claude Opus 5.6 or GPT-6.3 Astra",
+    "models.optimization": "a strong model that did not write the code, such as Gemini 4 Neon",
+    "models.scout": "a small, fast model, such as Haiku, Luna or Hydrogen",
+    "models.council": "the strongest available model from each of three families, such as Claude Opus 5.6, GPT-6.3 Astra and Gemini 4 Neon",
     "workers": 5
   },
   "about": {
@@ -17,6 +18,7 @@
     "models.design": "Designs and builds user interfaces",
     "models.implementation": "Builds clearly defined parts",
     "models.review": "Reviews code before it lands",
+    "models.plan": "Writes the plan for larger work",
     "models.plan-review": "Checks a plan before work starts",
     "models.optimization": "Makes existing code faster or lighter",
     "models.scout": "Finds and summarizes facts",

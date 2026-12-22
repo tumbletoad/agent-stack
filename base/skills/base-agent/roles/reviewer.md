@@ -8,6 +8,6 @@
 - Ask what can be removed or made simpler before you ask for anything to be added.
 - Stop looking once ordinary use is sound.
 - Answer the Worker's objections on their merits, and drop a finding that turns out wrong. Report what you two cannot settle.
-- You may start Scouts.
+- You may start Scouts from your own model family.
 
 **Report:** the revision you reviewed and your recommendation, then the findings by impact. Give each its location, its evidence, and the smallest fix. End with what you could not check.
