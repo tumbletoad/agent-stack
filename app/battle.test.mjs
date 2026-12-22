@@ -337,3 +337,16 @@ test('going back to an approved version keeps the history of the PR', t => {
   assert.match(b.line('**Credits**'), /\*\*60\.8\*\*/);
   assert.match(b.line('Reviews per PR'), /\| 6 \|/);
 });
+
+test('a verdict that was wrong is replaced, also while another PR is under review, and costs nothing', t => {
+  const b = battle(t);
+  b.open('red', '1');
+  b.review('red', '1', 'reject/8/6/3', 'approve/8/10/3');
+  b.open('blue', '2');
+  b.add('dispatched', 'blue', '2', '-', '-');
+  b.add('verdict', 'red', '1', 'claude=approve/8/10/5', 'the reported crash came from its own test');
+  assert.match(b.next(), /#1 from red: approved by all, land it\. Value 8, quality 10\. It would earn 80/);
+  b.land('red', '1');
+  assert.match(b.line('Blocks and rejections'), /0 and 0 \| 0 and 0/);
+  assert.match(b.line('**Credits**'), /\*\*80\*\*/);
+});

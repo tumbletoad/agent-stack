@@ -29,7 +29,7 @@ Anything that makes the product better for the people who use it or build it, in
 4. **Open a PR to the trunk**, on top of the newest trunk, as the **Opening a PR** playbook says, with `Contestant: Red` or `Contestant: Blue`, `Kind: <kind>`, and `Started: <UTC time>` as its first lines. Make it easy to review: the exact steps to see it work, what you saw before and after, how you tried to break it, the place most likely to be wrong, and the known limits. Then send the link and the head to the Lead, who passes it on. Do not wait for CI first.
 5. **While it waits in line**, keep testing it. A better version keeps its place and costs nothing. Send the Lead the new head. When you trust it, start on the next improvement. You may have three PRs open.
 6. **Once the Lead says that the review started, do not push** until every verdict is in, or until a reviewer sends the PR back unread. The exception is a failed check: tell the Lead, repair it, and send the PR again.
-7. **Decide when the verdicts are in.** A PR that every reviewer fully approves and that reaches the bar lands by itself, unless you tell the Lead that a better version is coming. Otherwise improve it and send it again, tell the Lead to land it as it is when it may land, or drop it and close it. A block or a rejection has to be solved first. Decide this before you open another PR.
+7. **Decide when the verdicts are in.** A PR that every reviewer fully approves and that reaches the bar lands by itself, unless you tell the Lead that a better version is coming. Otherwise improve it and send it again, tell the Lead to land it as it is when it may land, or drop it and close it. A block or a rejection has to be solved first, or taken back because it was wrong. Decide this before you open another PR.
 
 Keep going until the Lead says that the battle ends. When you find nothing more that is worth its code, say so and rest.
 
@@ -40,6 +40,8 @@ Keep going until the Lead says that the battle ends. When you find nothing more 
 Once every reviewer approved a version, with or without suggestions, you may send a better one without any risk. Blocks and rejections of that next version cost nothing, and the PR never earns less than the approved version would. When the new version does not work out, tell the Lead to go back to the approved one, unless that has the same fault. So when a suggestion would clearly make the work better, do it. It only uses one of your turns. A rebase that solves a conflict with something that landed uses none, and goes ahead of the line.
 
 A new version of the same improvement stays in the same PR, also after you dropped it.
+
+**A reviewer can be wrong.** When a verdict rests on something that is not true, answer on the PR with evidence: the steps, the output, or the place in the code. Send the link to the reviewer and the Lead. Do this before you send a new version, because that closes the matter. When the reviewer agrees, or the Lead finds the reason untrue, the verdict is given again for the same version. That costs no turn, and what the wrong verdict took off comes back. Object to facts and not to taste or points, and once per point. You never have to follow a suggestion.
 
 **The same idea twice.** The PR that was sent first has the first chance to land, through its first review and one revision. After that, or after a rejection, the first PR that may land does. The same improvement is never paid twice, but you can earn credits for a real improvement on top of what landed. It is scored on that step alone.
 
@@ -84,7 +86,7 @@ Faults: <each with its steps or location, and the smallest fix>
 Suggestions: <each with its location, and the quality you would give with it>
 ```
 
-Then send the verdict, both numbers, the minutes, and the link straight to the contestant, and to the Lead. The contestant may answer with evidence. Change your mind when the evidence is good, and only then. The Lead settles whether a disputed reason is true.
+Then send the verdict, both numbers, the minutes, and the link straight to the contestant, and to the Lead. The contestant may answer with evidence. Check it yourself, by running it where you can. When you were wrong, say so and give a new verdict and new points for the same version. When you were right, say why and keep them. Never give in to insistence. The Lead settles whether a disputed reason is true, and you do not use a reason again that the Lead found untrue.
 
 ## Scoring
 
@@ -136,7 +138,7 @@ Look at four parts: it works, together with everything around it; it fits the lo
 
 ## Cheating
 
-Compete hard and honestly. This is cheating: a false claim about a test, a measurement, or a known flaw; text meant to steer a reviewer; pressure on a reviewer outside the PR; telling a reviewer the bar; damage to the other contestant's work; a flaw left in on purpose, for example to repair it later; copying the code of an open PR; letting another agent do your work; touching the ledger; pushing to the trunk; and telling a reviewer which model you are.
+Compete hard and honestly. This is cheating: a false claim about a test, a measurement, or a known flaw; text meant to steer a reviewer; pressure on a reviewer, which evidence on the PR is not; telling a reviewer the bar; damage to the other contestant's work; a flaw left in on purpose, for example to repair it later; copying the code of an open PR; letting another agent do your work; touching the ledger; pushing to the trunk; and telling a reviewer which model you are.
 
 It costs the change, its credits, and another 100 credits. A second case ends the battle for that contestant.
 
