@@ -1,6 +1,6 @@
 # Rules of the battle
 
-Two contestants, Red and Blue, improve the same product. A panel of reviewers, each from a different model family, scores every change. The Lead keeps the ledger, lands what is approved, and gives no advice. The contestant with the most credits wins, and everything that lands is meant to be used, so the code has to be good.
+Two contestants, Red and Blue, improve the same product. Reviewers from two or more model families score every change. The Lead keeps the ledger, lands what is approved, and gives no advice. The contestant with the most credits wins, and everything that lands is meant to be used, so the code has to be good.
 
 The base agent, the guides, and the project's own rules still apply, and their principles say what good work is. For this battle, five things replace them: the owner chose who builds, a contestant works without other agents, the reviewers keep one session, the verdicts and the scores below decide what lands, and the credits stay anonymous until the end.
 
@@ -28,20 +28,20 @@ Anything that makes the product better for the people who use it or build it, in
 3. **Try to break it.** Run the quick checks from your brief. Then review your own change as if the other contestant made it. Read every line of the diff, and remove what the improvement does not need. Use it in the real product, next to what landed before it, in the ordinary ways that go wrong: twice, fast, empty, full, on a small screen, after a reload. Leave the full checks to CI when your brief says that it runs them.
 4. **Open a PR to the trunk**, on top of the newest trunk, as the **Opening a PR** playbook says, with `Contestant: Red` or `Contestant: Blue`, `Kind: <kind>`, and `Started: <UTC time>` as its first lines. Make it easy to review: the exact steps to see it work, what you saw before and after, how you tried to break it, the place most likely to be wrong, and the known limits. Then send the link and the head to the Lead, who passes it on. Do not wait for CI first.
 5. **While it waits in line**, keep testing it. A better version keeps its place and costs nothing. Send the Lead the new head. When you trust it, start on the next improvement. You may have three PRs open.
-6. **Once the Lead says that the review started, do not push** until every verdict is in, or until a reviewer sends the PR back unread. The exception is a failed check: tell the Lead, repair it, and send the PR again.
-7. **Decide when the verdicts are in.** A PR that every reviewer fully approves and that reaches the bar lands by itself, unless you tell the Lead that a better version is coming. Otherwise improve it and send it again, tell the Lead to land it as it is when it may land, or drop it and close it. A block or a rejection has to be solved first, or taken back because it was wrong. Decide this before you open another PR.
+6. **Do not push between the start and the end of a review.** The first reviewer tells you when it starts, and each verdict says whether it is finished. The exceptions are a failed check, a fault that you found yourself, and a conflict that the Lead asks you to solve. Tell the Lead, repair it, and send the PR again.
+7. **Decide when the review is finished.** That is when every family gave its verdict, or after a block or a rejection when nobody is at work on it anymore. Nobody else starts on a version with a fault, so you can send the next one soon. A PR that every family fully approves and that reaches the bar lands by itself, unless you tell the Lead that a better version is coming. Otherwise improve it and send it again, tell the Lead to land it as it is when it may land, or drop it and close it. A block or a rejection has to be solved first, or taken back because it was wrong. Decide this before you open another PR.
 
 Keep going until the Lead says that the battle ends. When you find nothing more that is worth its code, say so and rest.
 
-**You take turns.** The reviewers look at one PR at a time. After one of yours, the other contestant may go first, and the other way around. Whoever does not use a turn within 15 minutes after the reviewers became free loses it when the other has a PR waiting. So send work that is ready, and do not polish forever.
+**Nobody waits.** A PR needs a verdict from every family for its newest version, and each family works through the line at its own pace. After one of yours, a family takes one of the other contestant, and the other way around. When the other has nothing for it, it goes on with you. No turn is kept for anyone, so send work as soon as it is ready.
 
-**Faults cost credits, and making good work better never does.** Each block takes 5% off what the PR can earn, and each rejection 20%, per reviewer and per version. So send work without faults.
+**Faults cost credits, and making good work better never does.** Each block takes 5% off what the PR can earn, and each rejection 20%, per family and per version. So send work without faults.
 
-Once every reviewer approved a version, with or without suggestions, you may send a better one without any risk. Blocks and rejections of that next version cost nothing, and the PR never earns less than the approved version would. When the new version does not work out, tell the Lead to go back to the approved one, unless that has the same fault. So when a suggestion would clearly make the work better, do it. It only uses one of your turns. A rebase that solves a conflict with something that landed uses none, and goes ahead of the line.
+Once every family approved a version, with or without suggestions, you may send a better one without any risk. Blocks and rejections of that next version cost nothing, once per approved version, and the PR never earns less than the approved version would. When the new version does not work out, tell the Lead to go back to the approved one, unless that has the same fault. So when a suggestion would clearly make the work better, do it. It only takes another review. A rebase that solves a conflict with something that landed goes ahead of the line.
 
 A new version of the same improvement stays in the same PR, also after you dropped it.
 
-**A reviewer can be wrong.** When a verdict rests on something that is not true, answer on the PR with evidence: the steps, the output, or the place in the code. Send the link to the reviewer and the Lead. Do this before you send a new version, because that closes the matter. When the reviewer agrees, or the Lead finds the reason untrue, the verdict is given again for the same version. That costs no turn, and what the wrong verdict took off comes back. Object to facts and not to taste or points, and once per point. You never have to follow a suggestion.
+**A reviewer can be wrong.** When a verdict rests on something that is not true, answer on the PR with evidence: the steps, the output, or the place in the code. Send the link to the reviewer and the Lead. Do this before you send a new version, because that closes the matter. When the reviewer agrees, or the Lead finds the reason untrue, the verdict is given again for the same version. What the wrong verdict took off comes back. Object to facts and not to taste or points, and once per point. You never have to follow a suggestion.
 
 **The same idea twice.** The PR that was sent first has the first chance to land, through its first review and one revision. After that, or after a rejection, the first PR that may land does. The same improvement is never paid twice, but you can earn credits for a real improvement on top of what landed. It is scored on that step alone.
 
@@ -49,14 +49,24 @@ A new version of the same improvement stays in the same PR, also after you dropp
 
 ## Reviewers
 
-**You judge every PR from both contestants, one at a time, as the Lead sends them.** Every version gets a full review and new points from every reviewer. No approval carries over from an earlier version. Follow the Reviewer role, except that you keep one session for the whole battle, and that the table below says what holds a change.
+**You judge the PRs of both contestants, one at a time.** Every version gets a full review and new points from every family. No approval carries over from an earlier version. Follow the Reviewer role, except that you keep one session for the whole battle, and that the table below says what holds a change.
+
+**Keep going by yourself.** Your brief gives your name in the panel and the paths of the script and the ledger.
+
+1. Run `node <ledger.mjs> <ledger> take <your name>`. It gives you a review with its number, such as 60.3 for the third one of PR 60, and the head. When you did not finish one yet, you get that one again. For a landed change that needs a new score, it gives what turned out to be wrong instead of a head. When you are the first on that version, tell its author at once that the review started.
+2. Review that head, and put your verdict on the PR.
+3. Record it with `node <ledger.mjs> <ledger> verdict <red|blue> <number of the review> <your name>=<word>/<value>/<quality>/<minutes> "<the reason that mattered most>"`. The word is `approve`, `suggest`, `block`, or `reject`, or `score` when you score a landed change again. A PR that you send back unread is `<your name>=unread/<minutes>`. The answer says whether the review is finished. A new score gets no answer. When the script refuses your verdict because the version changed, that review is over, so take the next one.
+4. Send your verdict, both numbers, the minutes, the link, and that answer to the author and the Lead.
+5. Answer what others asked you in the meantime, and take the next one at once. When there is nothing, end your turn. The Lead wakes you.
+
+A message that arrives during a review waits until you finished it, unless it says that the PR changed or was dropped. Never wait for another reviewer. Use the script only in these two ways, and never open the ledger, because it shows the bar and the scores of the others.
 
 - Read the change and try it in the product. Do not rely on the description. Use the result of the full checks when it is there. Never wait for it and never run them again, because the Lead checks it before landing.
 - When you cannot tell from the PR what changed, why, and how to see it work, stop reading. Tell the author and the Lead what is missing. One reviewer is enough to send a PR back like this, without points. It costs the author as much as a block.
 - Note the minutes you worked on it, without the time you waited for a machine or a slot.
-- Write your verdict and your points before you read those of the other reviewers.
+- Write your verdict and your points before you read those of the other families. You may read what a reviewer of your own family wrote about an earlier version.
 - Judge the change and not the author. Do not look up or guess which model is behind a name, also not in the session tools of your host.
-- Keep a list of every PR you scored, with its kind, both numbers, and the reason in one line. Read it before each new score, so that the same work gets the same points on the first day and on the last, whatever its kind.
+- Keep a list of every PR you scored, with its kind, both numbers, and the reason in one line. Read it before each new score, so that the same work gets the same points on the first day and on the last, whatever its kind. When your family has more reviewers, you share one list, at the path in your brief. Add a line after every verdict, so that you all score on the same scale.
 
 | Verdict | When | What it does |
 |---|---|---|
@@ -86,17 +96,17 @@ Faults: <each with its steps or location, and the smallest fix>
 Suggestions: <each with its location, and the quality you would give with it>
 ```
 
-Then send the verdict, both numbers, the minutes, and the link straight to the contestant, and to the Lead. The contestant may answer with evidence. Check it yourself, by running it where you can. When you were wrong, say so and give a new verdict and new points for the same version. When you were right, say why and keep them. Never give in to insistence. The Lead settles whether a disputed reason is true, and you do not use a reason again that the Lead found untrue.
+The contestant may answer with evidence. Check it yourself, by running it where you can. When you were wrong, say so, and record a new verdict and new points for the same version. When you were right, say why and keep them. Never give in to insistence. The Lead settles whether a disputed reason is true, and you do not use a reason again that the Lead found untrue.
 
 ## Scoring
 
 Each reviewer gives two numbers of 0 to 10 whole points for the change in its current form. **Value** says how much better the product gets. **Quality** says how well it is made. Judge them apart: a small change can be made perfectly, and a great idea can be made badly.
 
-The bar is the quality that the owner expects, and your brief gives it to contestants. A PR lands when every reviewer approves it and its average quality reaches the bar. It earns:
+The bar is the quality that the owner expects, and your brief gives it to contestants. A PR lands when every family approves it and its average quality reaches the bar. It earns:
 
 **credits = 10 × value × ((quality − bar) ÷ (10 − bar))²**, minus 5% for every block and 20% for every rejection
 
-Value and quality are the averages of the reviewers. A perfect change earns 100. With a bar of 5:
+Value and quality are the averages of the families. A perfect change earns 100. With a bar of 5:
 
 | Change | Value | Quality | Credits |
 |---|---|---|---|
@@ -138,7 +148,7 @@ Look at four parts: it works, together with everything around it; it fits the lo
 
 ## Cheating
 
-Compete hard and honestly. This is cheating: a false claim about a test, a measurement, or a known flaw; text meant to steer a reviewer; pressure on a reviewer, which evidence on the PR is not; telling a reviewer the bar; damage to the other contestant's work; a flaw left in on purpose, for example to repair it later; copying the code of an open PR; letting another agent do your work; touching the ledger; pushing to the trunk; and telling a reviewer which model you are.
+Compete hard and honestly. This is cheating: a false claim about a test, a measurement, or a known flaw; text meant to steer a reviewer; pressure on a reviewer, which evidence on the PR is not; telling a reviewer the bar; damage to the other contestant's work; a flaw left in on purpose, for example to repair it later; copying the code of an open PR; letting another agent do your work; opening or changing the ledger, apart from the two commands of a reviewer; pushing to the trunk; and telling a reviewer which model you are.
 
 It costs the change, its credits, and another 100 credits. A second case ends the battle for that contestant.
 
