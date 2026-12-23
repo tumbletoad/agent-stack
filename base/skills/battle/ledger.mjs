@@ -379,7 +379,8 @@ if (entry.length === 5) {
   const state = add(read(), ...entry);
   const item = command === 'verdict' && state.prs.find(item => item.pr === entry[2].split('.')[0]);
   if (command === 'started') assignment(state.prs.find(item => item.pr === entry[2]), entry[3]);
-  if (item && !item.landed) {
+  if (item?.landed) console.log(`The new score of #${item.pr} is recorded.`);
+  else if (item) {
     const round = last(item);
     const names = blocks(round) ? atWork(round) : missing(round, state.panel);
     console.log(round.done ? `The review of #${item.pr} is finished, so ${item.side} may send a new version.` : `The review of #${item.pr} goes on with ${list(names)}, so ${item.side} waits with a new version.`);
