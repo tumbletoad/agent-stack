@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -445,6 +445,34 @@ test('shows which side a family favors compared with the others, and how each re
   assert.match(b.line('gpt'), /Blue by 1\.5/);
   assert.match(b.line('claude-1'), /\| 1 \| 8 and 8 \| 9 \|/);
   assert.match(b.line('claude-2'), /\| 1 \| 5 and 5 \| 3 \|/);
+});
+
+test('counts how busy a reviewer was only over its time on the panel', t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'battle-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'battle.tsv');
+  const rows = [
+    ['09:00', 'panel', '-', '-', 'claude,gpt', '-'],
+    ['09:00', 'bar', '-', '-', '5', '-'],
+    ['10:00', 'opened', 'red', '1', start, 'feature: Undo'],
+    ['10:00', 'sent', 'red', '1', 'abc1234', '-'],
+    ['10:00', 'started', 'red', '1', 'claude', '-'],
+    ['10:00', 'started', 'red', '1', 'gpt', '-'],
+    ['10:30', 'verdict', 'red', '1.1', 'claude=approve/6/8/30', '-'],
+    ['10:30', 'verdict', 'red', '1.1', 'gpt=approve/6/8/30', '-'],
+    ['11:00', 'panel', '-', '-', 'claude-2,gpt', '-'],
+    ['11:00', 'sent', 'red', '1', 'def5678', '-'],
+    ['11:00', 'started', 'red', '1', 'claude-2', '-'],
+    ['11:45', 'verdict', 'red', '1.2', 'claude-2=approve/6/8/45', '-'],
+    ['12:00', 'note', '-', '-', '-', 'The end'],
+  ];
+  writeFileSync(file, ['ts\tevent\tside\tpr\tvalue\tnote', ...rows.map(([time, ...rest]) => [`2026-05-24T${time}:00Z`, ...rest].join('\t'))].join('\n') + '\n');
+  const result = spawnSync(process.execPath, [script, file], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  // On the panel: claude from 10:00 to 11:00, claude-2 from 11:00 to 12:00, gpt all the time.
+  assert.match(result.stdout, /\| claude \| 1 \|.*\| 50% \|/);
+  assert.match(result.stdout, /\| claude-2 \| 1 \|.*\| 75% \|/);
+  assert.match(result.stdout, /\| gpt \| 1 \|.*\| 25% \|/);
 });
 
 test('asks for a product check after every ten landings, and the reviews go on', t => {

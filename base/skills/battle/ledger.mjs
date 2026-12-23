@@ -78,7 +78,8 @@ function replay(rows) {
   const breaks = [];
   const turn = {};
   let panel, bar, landings = 0;
-  const state = () => ({ prs: [...prs.values()], penalties, breaks, panel, bar, turn, landings });
+  const panels = [];
+  const state = () => ({ prs: [...prs.values()], penalties, breaks, panel, panels, bar, turn, landings });
   const settle = round => {
     round.done = false;
     round.done = !atWork(round).length && (!missing(round, panel).length || faulty(round));
@@ -105,6 +106,7 @@ function replay(rows) {
       if (families(panel).length < 2 || new Set(panel).size !== panel.length || panel.some(name => !/^[a-z]+(-\d+)?$/.test(name))) {
         fail('Name the reviewers by their family, from two or more families, with a number when a family has more, as gpt,claude-1,claude-2.');
       }
+      panels.push({ ts, panel });
       // A version that did not land yet needs every family of the new panel.
       for (const item of prs.values()) {
         const round = last(item);
@@ -278,7 +280,7 @@ function next(state) {
 }
 
 function standings(state, end) {
-  const { prs, penalties, breaks, bar, panel } = state;
+  const { prs, penalties, breaks, bar, panel, panels } = state;
   const of = side => prs.filter(item => item.side === side);
   const row = (...cells) => console.log(`| ${cells.map(cell => String(cell).replaceAll('|', '\\|')).join(' | ')} |`);
   const head = (title, ...cells) => {
@@ -341,11 +343,16 @@ function standings(state, end) {
   const work = rounds.flatMap(round => Object.entries(round.verdicts).map(([name, verdict]) => ({ ...verdict, minutesTaken: minutes(round.started[name].ts, verdict.ts) })));
   const reviewed = rounds.filter(round => round.type !== 'rescore' && Object.keys(round.started).length);
   const begin = rounds.flatMap(round => Object.values(round.started)).map(start => start.ts).sort()[0];
+  // Only the time on the panel counts, so a reviewer that joined late is not shown as idle before that.
+  const onPanel = reviewer => panels.reduce((sum, { ts, panel: on }, i) => {
+    const [from, to] = [ts > begin ? ts : begin, panels[i + 1]?.ts ?? end];
+    return on.includes(reviewer) && to > from ? sum + minutes(from, to) : sum;
+  }, 0);
   head('Reviewers', 'Reviewer', 'Verdicts', 'Average value and quality', 'Minutes at work per review', 'Minutes from start to verdict', 'Busy');
   for (const reviewer of [...new Set(work.map(v => v.reviewer))].sort()) {
     const own = work.filter(v => v.reviewer === reviewer);
     row(reviewer, own.length, ['value', 'quality'].map(key => show(mean(own.filter(v => key in v).map(v => v[key])))).join(' and '),
-      show(mean(own.map(v => v.minutes))), show(mean(own.map(v => v.minutesTaken))), `${show(100 * own.reduce((sum, v) => sum + v.minutesTaken, 0) / minutes(begin, end))}%`);
+      show(mean(own.map(v => v.minutes))), show(mean(own.map(v => v.minutesTaken))), `${show(100 * own.reduce((sum, v) => sum + v.minutesTaken, 0) / onPanel(reviewer))}%`);
   }
   const first = median(reviewed.map(round => minutes(round.at, Object.values(round.started).map(start => start.ts).sort()[0])));
   const verdict = median(reviewed.filter(round => round.done).map(round => minutes(round.at, Object.values(round.verdicts).map(v => v.ts).sort().at(-1))));
