@@ -102,7 +102,7 @@ test('every family alternates by itself, and goes on with the same side when the
   assert.match(b.take('gpt'), /Nothing to review now/);
   b.open('red', '1');
   b.open('red', '2');
-  assert.match(b.next(), /Wake gpt and claude-1: there is work/);
+  assert.match(b.next(), /Wake gpt, claude-1 and claude-2: there is work/);
   assert.match(b.take('gpt'), /: #1 from red at abc1234: Undo\.\n/);
   b.add('verdict', 'red', '1', 'gpt=approve/5/8', '-');
   assert.match(b.take('gpt'), /: #2 from red/);
@@ -119,7 +119,7 @@ test('every family alternates by itself, and goes on with the same side when the
   assert.match(b.take('claude-1'), /: #2 from red/);
 });
 
-test('another reviewer is asked for when four PRs wait for a family, and it helps only while the line is long', t => {
+test('another reviewer is asked for when four PRs wait for a family, and then they take turns', t => {
   const b = battle(t);
   for (const pr of ['1', '2', '3', '4', '5']) b.open(pr % 2 ? 'red' : 'blue', pr);
   assert.doesNotMatch(b.next(), /Add/, 'an idle reviewer is woken first');
@@ -133,11 +133,16 @@ test('another reviewer is asked for when four PRs wait for a family, and it help
   b.open('blue', '6');
   assert.doesNotMatch(b.next(), /Add/, 'four PRs wait again, but claude-2 only just joined');
   b.add('dropped', 'blue', '6', '-', '-');
-  assert.doesNotMatch(b.next(), /Add|Wake claude/, 'three PRs are left');
+  assert.doesNotMatch(b.next(), /Add|Wake claude/, 'both are at work');
   b.add('verdict', 'blue', '2', 'claude-2=approve/5/8', '-');
-  assert.match(b.next(), /Wake gpt: there is work/, 'claude-2 sleeps while the line is short');
+  assert.match(b.next(), /Wake claude-2 and gpt: there is work/, 'it keeps taking part when the line is short');
   b.add('verdict', 'red', '1', 'claude=approve/5/8', '-');
-  assert.match(b.next(), /Wake claude and gpt: there is work/);
+  assert.match(b.next(), /Wake claude, claude-2 and gpt: there is work/);
+  b.age(5);
+  assert.match(b.take('claude'), /: #3 from red/);
+  b.add('verdict', 'red', '3', 'claude=approve/5/8', '-');
+  b.add('dropped', 'blue', '4', '-', '-');
+  assert.match(b.next(), /Wake claude-2 and gpt: there is work/, 'one PR is left, and claude had the last one');
 });
 
 test('another reviewer is asked for when a PR waits for half an hour while its family is at work', t => {

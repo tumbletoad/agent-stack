@@ -217,14 +217,16 @@ function next({ prs, panel, panels }) {
   const now = new Date().toISOString();
   const wake = [];
   const add = [];
-  // The first reviewer of a family does all it can, because it knows the product best. The others help while the line is long.
+  const rounds = prs.flatMap(item => item.rounds);
+  const lastStart = reviewer => rounds.flatMap(round => Object.values(round.started)).filter(start => start.reviewer === reviewer).map(start => start.ts).sort().at(-1) ?? '';
   for (const name of families(panel)) {
     const line = open.filter(item => openTo(item, name));
     const team = panel.filter(reviewer => family(reviewer) === name);
-    const free = team.filter(reviewer => !busy.some(work => work.reviewer === reviewer));
+    // Whoever got work the longest ago goes first, so the reviewers of a family take turns.
+    const free = team.filter(reviewer => !busy.some(work => work.reviewer === reviewer)).sort((a, b) => lastStart(a).localeCompare(lastStart(b)));
     const longest = Math.max(0, ...line.map(item => minutes(last(item).at, now)));
+    wake.push(...free.slice(0, line.length));
     const long = line.length >= longLine || longest >= longWait;
-    wake.push(...free.filter(reviewer => long || reviewer === team[0]).slice(0, line.length));
     // Whoever joined last gets half an hour to shorten the line before someone else joins.
     if (long && !free.length && (team.length === 1 || minutes(panels.at(-1).ts, now) >= longWait)) {
       let number = 2;

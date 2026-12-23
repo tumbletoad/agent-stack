@@ -38,7 +38,7 @@ Act on each message as it comes in, record it, and run `node ledger.mjs <ledger>
 - **The author and a reviewer do not agree** → check the evidence. When the reviewer's reason is not true, it judges the same version again. The scores are never yours to change.
 - **Something that landed is shown to be broken or in the way, or its author repaired it** → record `rescore`. Revert it when it does more harm than good and nobody repairs it.
 - **Someone stops** → tell it to go on, without advice, unless it found nothing more that is worth doing. When a reviewer hangs, start a new one under the same name with its family's score list.
-- **`next` says to add a reviewer** → first check that the ones at work do not hang or wait for a machine, because another one does not help then. Otherwise start it, give it the score list of its family, and record the new `panel`. It is only woken while the line is long.
+- **`next` says to add a reviewer** → first check that the ones at work do not hang or wait for a machine, because another one does not help then. Otherwise start it, give it the score list of its family, and record the new `panel`. It takes part in all reviews from then on.
 - **Something else keeps holding work up**, such as a full machine or slow CI → remove the cause, or tell the owner what would.
 - **A family cannot review a PR** → land it on the verdicts of the others, with `anyway:` and the reason in the note.
 - **Cheating, a usage limit, another model, or anything that cannot be undone** → ask the owner.
@@ -59,7 +59,7 @@ The second form prints the standings. Never edit the file yourself, because seve
 
 | Event | Value | Note |
 |---|---|---|
-| `panel` | The reviewers, as `gpt,claude,claude-2`, the first of each family before the others | Their models, or why the panel changed |
+| `panel` | The reviewers, as `gpt,claude,claude-2` | Their models, or why the panel changed |
 | `opened` | The kind | What it improves |
 | `sent` | The head, also when the author goes back to an approved one | What changed |
 | `landed` | The commit on the trunk | `-`, or `anyway:` and why it lands without a verdict from every family |
