@@ -6,6 +6,8 @@ const sides = ['red', 'blue'];
 const kinds = ['feature', 'look', 'fix', 'speed', 'code', 'checks'];
 const enough = 5; // The average quality that a PR needs to land. Only what is above it earns credits.
 const blockCost = 5; // Percent, per block.
+const longLine = 4; // A family holds work up when this many PRs wait for it,
+const longWait = 30; // or when one waits for this many minutes.
 
 function fail(message) {
   console.error(message);
@@ -208,14 +210,31 @@ function earned(item, name) {
   return again ? Math.min(first, worth(item, again, name)) : first;
 }
 
-function next({ prs, panel }) {
+function next({ prs, panel, panels }) {
   const label = item => `#${item.pr} from ${item.side}`;
   const open = prs.filter(item => !item.dropped);
   const busy = open.flatMap(item => atWork(last(item)).map(name => ({ item, ...last(item).started[name] })));
-  const free = panel.filter(reviewer => !busy.some(work => work.reviewer === reviewer));
-  const wake = families(panel).flatMap(name => free.filter(reviewer => family(reviewer) === name).slice(0, open.filter(item => openTo(item, name)).length));
+  const now = new Date().toISOString();
+  const wake = [];
+  const add = [];
+  // The first reviewer of a family does all it can, because it knows the product best. The others help while the line is long.
+  for (const name of families(panel)) {
+    const line = open.filter(item => openTo(item, name));
+    const team = panel.filter(reviewer => family(reviewer) === name);
+    const free = team.filter(reviewer => !busy.some(work => work.reviewer === reviewer));
+    const longest = Math.max(0, ...line.map(item => minutes(last(item).at, now)));
+    const long = line.length >= longLine || longest >= longWait;
+    wake.push(...free.filter(reviewer => long || reviewer === team[0]).slice(0, line.length));
+    // Whoever joined last gets half an hour to shorten the line before someone else joins.
+    if (long && !free.length && (team.length === 1 || minutes(panels.at(-1).ts, now) >= longWait)) {
+      let number = 2;
+      while (team.includes(`${name}-${number}`)) number += 1;
+      add.push(`Add ${name}-${number}: ${line.length} waiting for ${name}, the longest for ${show(longest)} minutes, and all its reviewers are at work.`);
+    }
+  }
 
-  for (const { item, reviewer, ts } of busy) console.log(`At work: ${reviewer} on ${label(item)}, for ${show(minutes(ts, new Date().toISOString()))} minutes.`);
+  for (const { item, reviewer, ts } of busy) console.log(`At work: ${reviewer} on ${label(item)}, for ${show(minutes(ts, now))} minutes.`);
+  for (const line of add) console.log(line);
   if (wake.length) console.log(`Wake ${list(wake)}: there is work.`);
   else if (!busy.length) console.log('Nothing to review.');
   for (const item of open) {

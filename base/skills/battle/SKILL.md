@@ -12,11 +12,11 @@ disable-model-invocation: true
 
 ## 1. Set up
 
-The owner names the two models. Ask when they are missing. The battle runs until the owner ends it, and every kind of improvement counts, unless the owner says otherwise.
+The owner names the two models that compete and the models that review. Ask when the first two are missing. The battle runs until the owner ends it, and every kind of improvement counts, unless the owner says otherwise.
 
 1. **The trunk.** Create and push `battle/<slug>/trunk` from the default branch, once the checks pass there. Everything lands on the trunk and nothing on the default branch.
 2. **The contestants**, Red and Blue. Run GPT at `persistent` effort and every other family at `xhigh`, or the closest that the host has.
-3. **The reviewers:** {{models.battle}}. Run GPT at `xhigh` and every other family at `high`. Name them by family, as `gpt`, `claude-1`, and `claude-2`. Two or more families, and those of both contestants or of neither.
+3. **The reviewers**, one of each model: {{models.battle}}, unless the owner says otherwise. Run GPT at `xhigh` and every other family at `high`. Name them after their family, as `gpt` and `claude`. Two or more families, and those of both contestants or of neither.
 4. **The ledger**, at `.audit/battle-<slug>.tsv` in your checkout, out of Git. Record the `panel`. Who is Red and who is Blue stays between you and the owner, so never write it there.
 
 Then brief everyone, as `../base-agent/coordination.md` says. Both contestants get the same text. Give each participant:
@@ -38,7 +38,8 @@ Act on each message as it comes in, record it, and run `node ledger.mjs <ledger>
 - **The author and a reviewer do not agree** → check the evidence. When the reviewer's reason is not true, it judges the same version again. The scores are never yours to change.
 - **Something that landed is shown to be broken or in the way, or its author repaired it** → record `rescore`. Revert it when it does more harm than good and nobody repairs it.
 - **Someone stops** → tell it to go on, without advice, unless it found nothing more that is worth doing. When a reviewer hangs, start a new one under the same name with its family's score list.
-- **Something keeps holding work up**, such as a slow family, a full machine, or slow CI → remove the cause, or tell the owner what would.
+- **`next` says to add a reviewer** → first check that the ones at work do not hang or wait for a machine, because another one does not help then. Otherwise start it, give it the score list of its family, and record the new `panel`. It is only woken while the line is long.
+- **Something else keeps holding work up**, such as a full machine or slow CI → remove the cause, or tell the owner what would.
 - **A family cannot review a PR** → land it on the verdicts of the others, with `anyway:` and the reason in the note.
 - **Cheating, a usage limit, another model, or anything that cannot be undone** → ask the owner.
 
@@ -58,7 +59,7 @@ The second form prints the standings. Never edit the file yourself, because seve
 
 | Event | Value | Note |
 |---|---|---|
-| `panel` | The reviewers, as `gpt,claude-1,claude-2` | Their models, or why the panel changed |
+| `panel` | The reviewers, as `gpt,claude,claude-2`, the first of each family before the others | Their models, or why the panel changed |
 | `opened` | The kind | What it improves |
 | `sent` | The head, also when the author goes back to an approved one | What changed |
 | `landed` | The commit on the trunk | `-`, or `anyway:` and why it lands without a verdict from every family |

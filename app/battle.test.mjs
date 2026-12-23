@@ -57,6 +57,10 @@ function battle(t, panel = 'claude,gpt') {
       child.on('close', code => resolve(code === 0 ? text : `failed with ${code}`));
     }))),
     lockFolder: `${file}.lock`,
+    // Makes everything so far happen earlier.
+    age(minutes) {
+      writeFileSync(file, readFileSync(file, 'utf8').replace(/^\d{4}-[^\t]+/gm, ts => new Date(Date.parse(ts) - minutes * 6e4).toISOString()));
+    },
     output: () => run().stdout,
     next() {
       const { stdout, stderr } = run('next');
@@ -98,7 +102,7 @@ test('every family alternates by itself, and goes on with the same side when the
   assert.match(b.take('gpt'), /Nothing to review now/);
   b.open('red', '1');
   b.open('red', '2');
-  assert.match(b.next(), /Wake gpt, claude-1 and claude-2: there is work/);
+  assert.match(b.next(), /Wake gpt and claude-1: there is work/);
   assert.match(b.take('gpt'), /: #1 from red at abc1234: Undo\.\n/);
   b.add('verdict', 'red', '1', 'gpt=approve/5/8', '-');
   assert.match(b.take('gpt'), /: #2 from red/);
@@ -113,6 +117,49 @@ test('every family alternates by itself, and goes on with the same side when the
   b.add('verdict', 'red', '1', 'claude-1=approve/5/8', '-');
   assert.match(b.next(), /#1 from red: approved by all, land it/);
   assert.match(b.take('claude-1'), /: #2 from red/);
+});
+
+test('another reviewer is asked for when four PRs wait for a family, and it helps only while the line is long', t => {
+  const b = battle(t);
+  for (const pr of ['1', '2', '3', '4', '5']) b.open(pr % 2 ? 'red' : 'blue', pr);
+  assert.doesNotMatch(b.next(), /Add/, 'an idle reviewer is woken first');
+  b.take('claude');
+  assert.match(b.next(), /Add claude-2: 4 waiting for claude, the longest for 0 minutes, and all its reviewers are at work/);
+  assert.doesNotMatch(b.next(), /Add gpt/);
+  b.add('panel', '-', '-', 'claude,gpt,claude-2', 'four PRs waited');
+  assert.match(b.next(), /Wake claude-2 and gpt: there is work/);
+  assert.doesNotMatch(b.next(), /Add/);
+  assert.match(b.take('claude-2'), /: #2 from blue/);
+  b.open('blue', '6');
+  assert.doesNotMatch(b.next(), /Add/, 'four PRs wait again, but claude-2 only just joined');
+  b.add('dropped', 'blue', '6', '-', '-');
+  assert.doesNotMatch(b.next(), /Add|Wake claude/, 'three PRs are left');
+  b.add('verdict', 'blue', '2', 'claude-2=approve/5/8', '-');
+  assert.match(b.next(), /Wake gpt: there is work/, 'claude-2 sleeps while the line is short');
+  b.add('verdict', 'red', '1', 'claude=approve/5/8', '-');
+  assert.match(b.next(), /Wake claude and gpt: there is work/);
+});
+
+test('another reviewer is asked for when a PR waits for half an hour while its family is at work', t => {
+  const b = battle(t);
+  b.open('red', '1');
+  b.open('blue', '2');
+  b.take('claude');
+  b.age(29);
+  assert.doesNotMatch(b.next(), /Add/);
+  b.age(2);
+  assert.match(b.next(), /Add claude-2: 1 waiting for claude, the longest for 31 minutes/);
+  assert.match(b.next(), /Wake gpt/, 'gpt is free, so it needs no help');
+  b.add('panel', '-', '-', 'claude,gpt,claude-2', 'a PR waited for half an hour');
+  assert.match(b.next(), /Wake claude-2 and gpt/);
+  b.take('claude-2');
+  b.open('red', '3');
+  b.age(29);
+  assert.doesNotMatch(b.next(), /Add claude/);
+  b.age(1);
+  assert.match(b.next(), /Add claude-3/);
+  b.add('dropped', 'red', '3', '-', '-');
+  assert.doesNotMatch(b.next(), /Add claude/, 'nothing waits for claude anymore');
 });
 
 test('one verdict per family is needed, and a reviewer keeps its PR until it gave one', t => {
